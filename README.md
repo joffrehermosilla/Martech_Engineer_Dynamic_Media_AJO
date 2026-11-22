@@ -520,3 +520,54 @@ El flujo automatizado compila el proyecto y publica la imagen en **Docker Hub** 
 4. **Modo Explicativo Habilitado:** Inspector contextual en la UI con descripción detallada de cada campo y botón al hacer click.
 5. **Resiliencia ante Bloqueo de Puerto 27017:** Arquitectura Local-First con soporte para despliegue estático en **GitHub Pages** y túnel seguro sobre **HTTPS 443**.
 6. **Próximo Hito (Producción Adobe):** Vinculación de credenciales corporativas en Adobe Developer Console (`App Builder` UI Extension en AEM Assets) y habilitación de **Adobe Firefly Services**.
+
+
+---
+
+## 🚀 Fase 4: Meta WhatsApp Cloud API, AJO In-App/In-Web, Sincronización Atlas ↔ Workfront y Video .MP4
+
+### 1. Plantillas de Meta WhatsApp Cloud API (Graph API v21.0)
+El Hub integra el generador y simulador oficial de plantillas para WhatsApp Business Platform:
+* **Formatos Soportados:**
+  * **CAROUSEL:** Hasta 10 tarjetas horizontales deslizables con imagen/video, texto y botones individuales de llamada a la acción (CTA).
+  * **FLOWS:** Formularios interactivos nativos dentro de WhatsApp (ej. Simulador de Depósito a Plazo Fijo BCP).
+  * **DYNAMIC:** Mensajes con variables posicionales `{{1}}`, `{{2}}` vinculadas a perfiles CDP (Nombre, Tarjeta, Monto preaprobado).
+  * **MULTIMEDIA:** Cabeceras de imagen o video servidas desde AEM Dynamic Media CDN o almacenamiento local.
+  * **INTERACTIVE:** Respuestas rápidas (Quick Replies) y botones de acción (Llamar a Asesor, Abrir Web).
+* **Parámetros Oficiales Meta:** Soporta configuración de `Meta Bearer Token`, `WABA ID` (WhatsApp Business Account) y `Phone Number ID`.
+* **Simulador Móvil Interactivo:** Mockup de smartphone BCP con verificación oficial (check verde), vista previa en tiempo real de burbujas, botones y carruseles, con generación de `WAMID` y trazabilidad CDP (`decisioning.propositionInteract`).
+
+### 2. Plantillas In-App & In-Web de Adobe Journey Optimizer (AJO)
+Gestor y simulador visual de los 4 formatos de In-App Messaging de AJO:
+1. **Banner:** Notificación superior o inferior para ofertas rápidas con CTA.
+2. **Modal:** Diálogo emergente centrado con overlay oscuro para campañas prioritarias de tarjetas y préstamos.
+3. **Full Screen:** Pantalla completa inmersiva para lanzamientos y avisos de seguridad bancaria.
+4. **Custom (HTML/CSS):** Editor libre de código con inyección dinámica de variables y estilos corporativos BCP.
+* **Doble Modo:** Conmutador interactivo entre **Móvil (App Banca Móvil BCP)** y **Web (Banca por Internet BCP)**.
+* **Efectos de Animación:** `Slide Down`, `Slide Up`, `Pop/Bounce` y `Fade In`.
+
+### 3. Sincronización Bidireccional Atlas ↔ Workfront con Jerarquía
+Regla de gobernanza bancaria homologada:
+* **Regla de Menor Registro:** El repositorio que tenga menos registros comparte automáticamente hacia el otro para mantener catálogos sincronizados.
+* **Jerarquía de Datos:** **Workfront tiene mayor jerarquía que Mongo Atlas** (Workfront es la fuente de verdad maestra). Si un registro existe en ambos con diferencias, la metadata de Workfront sobreescribe los campos maestros en Atlas.
+* **Trazabilidad:** Registro completo de auditoría en la colección `workfront_fusion_logs` para la futura transición exclusiva hacia Workfront Fusion.
+
+### 4. Exportación de Video en Formato Real .MP4
+* Corrección y optimización del pipeline de grabación desde Canvas HTML5:
+  * Captura de stream a 30 FPS.
+  * Detección de soporte nativo `video/mp4;codecs=avc1` / `video/mp4`.
+  * Endpoint backend `POST /api/media/convert-to-mp4` para empaquetar y entregar binarios descargables garantizados con extensión y cabeceras `Content-Type: video/mp4` y `Content-Disposition: attachment`.
+
+### 5. Flow Studio: Editor Dinámico de Arquitecturas y Trazabilidad de Caminos
+* **Editor Visual de Arquitecturas:** Modal interactivo para agregar/editar columnas (carriles), nodos (pasos y decisiones) y conexiones (caminos continuos y punteados).
+* **Marcado de Caminos (Wires):** Al hacer click en cualquier nodo o recorrer los pasos de un tour, los cables SVG se iluminan con animación neón activa (`path hl`), mientras que los nodos no interconectados se atenúan (`dim`).
+* **Sincronización de Columnas:** Las columnas e infografía del diagrama se reemplazan en tiempo real al seleccionar cualquier plantilla o arquitectura personalizada.
+
+### 6. Adobe Firefly Services & Microsoft Copilot MCP
+* **Adobe Firefly Services:** Autenticación OAuth Server-to-Server (`client_credentials`) vía Adobe Developer Console para generación de imágenes fotorrealistas con Brand Safety BCP.
+* **Microsoft Copilot Studio & GitHub Copilot:** Listener y puente MCP para orquestar herramientas de catálogo DAM y validación de mandamientos.
+
+### 7. Catálogo DAM & Mesa Multi-Asset
+* **Edición de Logos & Fuentes:** Carga desde AEM DAM Author (`author-p187030-e1959235.adobeaemcloud.com`), Adobe Content Hub (`experience.adobe.com/#/@bcp/assets/contenthub/`), Hub de Assets o Local.
+* **Datos CDP:** Inyección reactiva de perfiles de cliente con botón de optimización publicitaria por IA.
+* **Obligatoriedad de Iniciativa:** Todo activo debe estar vinculado a una Iniciativa y Catálogo oficial (`initiativeId`) antes de certificarse, con botón de contrastación en tiempo real contra Workfront y Mongo Atlas.

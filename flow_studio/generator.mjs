@@ -411,6 +411,13 @@ export async function renderFlowToHtml(model = DEFAULT_AEM_FLOW_MODEL, options =
   const lead = options.lead || options.brandSub || "Mapa interactivo generado dinámicamente con trazabilidad entre AEM Dynamic Media, DAM Craft, Workfront, AJO y canales salientes.";
   const note = options.note || `<div class="hero-stat-badge" style="display:flex;align-items:center;gap:0.5rem;background:rgba(255,120,0,0.1);border:1px solid rgba(255,120,0,0.3);padding:0.6rem 1rem;border-radius:10px;"><span style="color:#FF7800;font-weight:bold;font-size:1.1rem;">⚡ AGENTE IA ACTIVO</span><span style="font-size:0.75rem;color:#A5B4CB;">Arquitectura adaptada en tiempo real</span></div>`;
 
+  // Dynamic CSS variables for all lanes
+  const laneColorPalette = ["#FF7800", "#002A8F", "#9C27B0", "#00C853", "#0084FF", "#E53935", "#107C41", "#0078D4", "#F59E0B", "#B02F3D"];
+  const laneVars = (model.lanes || []).map((l, i) => {
+    const col = l.color || laneColorPalette[i % laneColorPalette.length];
+    return `--${l.id}: ${col};`;
+  }).join("\n    ");
+
   template = template.replaceAll("{{TITLE}}", title);
   template = template.replaceAll("{{BADGE}}", badge);
   template = template.replaceAll("{{BRAND_TITLE}}", brandTitle);
@@ -418,8 +425,14 @@ export async function renderFlowToHtml(model = DEFAULT_AEM_FLOW_MODEL, options =
   template = template.replaceAll("{{HERO_TITLE}}", heroTitle);
   template = template.replaceAll("{{LEAD}}", lead);
   template = template.replaceAll("{{NOTE}}", note);
-  template = template.replaceAll("{{LANE_VARS}}", "");
+  template = template.replaceAll("{{LANE_VARS}}", laneVars);
   template = template.replaceAll("{{FOOTER}}", "Banco de Crédito del Perú BCP • Arquitectura de Integración Martech Dynamic Media & AJO");
+
+  // Inject MAP dimensions
+  const mapW = String(model.size?.w || 1800);
+  const mapH = String(model.size?.h || 900);
+  template = template.replaceAll("{{MAP_W}}", mapW);
+  template = template.replaceAll("{{MAP_H}}", mapH);
 
   // Inject FLOW JSON
   const flowJson = JSON.stringify(model);

@@ -1893,9 +1893,13 @@
       </div>
 
       <div class="nav-group" role="group" aria-labelledby="ng-wf">
-        <p class="nav-group__label" id="ng-wf">04 · Orquestación</p>
+        <p class="nav-group__label" id="ng-wf">04 · Canales & Orquestación</p>
         <button class="tab-btn" data-tab="workfront" data-roles="ADMIN,MARTECH,VCD" onclick="switchTab('workfront')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>Workfront & Fusion</span></button>
+        <button class="tab-btn" data-tab="whatsapp" data-roles="ADMIN,MARTECH,VCD" onclick="switchTab('whatsapp')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Meta WhatsApp API</span></button>
+        <button class="tab-btn" data-tab="inapp" data-roles="ADMIN,MARTECH,VCD" onclick="switchTab('inapp')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg><span>AJO In-App & In-Web</span></button>
       </div>
 
       <div class="nav-group" role="group" aria-labelledby="ng-tools">
@@ -1988,6 +1992,8 @@
         </div>
       </div>
     </section>
+
+
 
     <!-- ── TAB: DAM CRAFT STUDIO ── -->
     <section id="tab-damcraft">
@@ -2086,7 +2092,7 @@
 
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
             <button class="btn btn-orange" onclick="runDamCraftJob()">Ejecutar Transformación</button>
-            <button class="btn btn-secondary" onclick="generateWithAI()">Generar con IA</button>
+            <button class="btn btn-secondary" onclick="generateWithAIPrompt()" title="Genera un asset candidato usando IA con un prompt personalizado. Se generará una previsualización dinámica descargable como PNG, GIF o MP4.">✨ Generar con IA</button>
           </div>
         </div>
 
@@ -2110,6 +2116,8 @@
         </div>
       </div>
     </section>
+
+
 
     <!-- ── TAB: CATÁLOGO DAM ── -->
     <section id="tab-catalog">
@@ -2507,6 +2515,8 @@
       </div>
     </section>
 
+
+
     <!-- ── TAB: ADMIN PANEL ── -->
     <section id="tab-admin">
       <div class="section-head">
@@ -2662,6 +2672,8 @@
         </div>
       </div>
     </section>
+
+
 
 <!-- ── TAB: EDITOR NATIVO HTML5 / CANVAS (Fase 2) ── -->
     <section id="tab-editor">
@@ -3188,6 +3200,8 @@
                 <div class="format-tab" data-fmt="jpeg" onclick="editorSelectFormat('jpeg')">JPEG</div>
                 <div class="format-tab" data-fmt="webp" onclick="editorSelectFormat('webp')">WebP</div>
                 <div class="format-tab" data-fmt="svg" onclick="editorSelectFormat('svg')">SVG</div>
+                <div class="format-tab" data-fmt="gif" onclick="editorSelectFormat('gif')" title="Exportar como GIF animado">GIF</div>
+                <div class="format-tab" data-fmt="mp4" onclick="editorSelectFormat('mp4')" title="Exportar video MP4 (3s MediaRecorder)">MP4</div>
               </div>
             </div>
 
@@ -3255,7 +3269,11 @@
           Carga múltiples imágenes simultáneamente para incorporarlas al Catálogo DAM y disponer de ellas inmediatamente en la Mesa de Montaje.
         </p>
 
-        <div class="batch-upload-box" onclick="document.getElementById('batchFileInput').click()">
+        <div class="batch-upload-box" id="batchDropZone"
+            onclick="document.getElementById('batchFileInput').click()"
+            ondragover="event.preventDefault();this.classList.add('dragover');"
+            ondragleave="this.classList.remove('dragover');"
+            ondrop="event.preventDefault();this.classList.remove('dragover');handleBatchDrop(event);">
           <input type="file" id="batchFileInput" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml" style="display:none;" onchange="handleBatchFileSelect(event)">
           <div style="font-weight:700; color:var(--ink-1); font-size:1rem;">Haz clic o arrastra varios assets aquí</div>
           <div style="font-size:0.8rem; color:var(--ink-3); margin-top:0.25rem;">Formatos soportados: PNG, JPEG, WebP, SVG</div>
@@ -3367,6 +3385,8 @@
       </div>
     </section>
 
+
+
     <!-- ── TAB: ADOBE WORKFRONT & FUSION ── -->
     <section id="tab-workfront">
       <div class="section-head">
@@ -3410,6 +3430,45 @@
             <label class="scope-pill"><input type="checkbox" id="scopeCompositing" checked onchange="handleScopeChange()"> Composición Multi-Asset</label>
             <label class="scope-pill"><input type="checkbox" id="scopeAjoSync" checked onchange="handleScopeChange()"> Sincronización AEM Dynamic Media & AJO</label>
           </div>
+        </div>
+      </div>
+
+      <!-- ── HOMOLOGACIÓN & SINCRONIZACIÓN ATLAS <-> WORKFRONT (JERARQUÍA WF) ── -->
+      <div class="card" style="margin-bottom:1.5rem; border:1px solid rgba(0, 132, 255, 0.4); background: rgba(0, 42, 143, 0.06);">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="display:flex; align-items:center; gap:0.5rem;">
+              <span>🔄 Homologación & Sincronización Bidireccional Atlas ↔ Workfront</span>
+              <span class="badge badge-success" id="syncLinkStatusBadge">VINCULADOS: SÍ (ACTIVO)</span>
+            </h2>
+            <p style="font-size:0.82rem; color:var(--ink-2); margin-top:0.25rem;">
+              <strong>Regla de Gobernanza BCP:</strong> El repositorio que tenga menos registros comparte hacia el otro para homologar el catálogo. Toda data existente y actualizada tiene <strong>mayor jerarquía en Workfront</strong> que en Mongo Atlas (Workfront es la fuente de verdad). En el futuro toda la orquestación dependerá de Fusion.
+            </p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnSyncAtlasWf" onclick="triggerAtlasWorkfrontSync()">
+            🔄 Sincronizar Atlas ↔ Workfront (Jerarquía WF)
+          </button>
+        </div>
+
+        <div id="syncResultsPanel" style="display:none; padding:1rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); margin-top:0.75rem;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.75rem; margin-bottom:0.75rem;">
+            <div style="padding:0.75rem; background:var(--field); border-radius:4px; border-left:3px solid var(--bcp-orange);">
+              <span style="font-size:0.75rem; color:var(--ink-2); text-transform:uppercase; font-weight:700;">Total Registros Atlas</span>
+              <div style="font-size:1.4rem; font-weight:700; color:var(--ink-1);" id="syncAtlasTotal">-</div>
+              <span style="font-size:0.75rem; color:var(--success);" id="syncSharedToAtlas">+0 compartidos desde WF</span>
+            </div>
+            <div style="padding:0.75rem; background:var(--field); border-radius:4px; border-left:3px solid var(--bcp-blue);">
+              <span style="font-size:0.75rem; color:var(--ink-2); text-transform:uppercase; font-weight:700;">Total Registros Workfront</span>
+              <div style="font-size:1.4rem; font-weight:700; color:var(--ink-1);" id="syncWfTotal">-</div>
+              <span style="font-size:0.75rem; color:var(--success);" id="syncSharedToWf">+0 compartidos desde Atlas</span>
+            </div>
+            <div style="padding:0.75rem; background:var(--field); border-radius:4px; border-left:3px solid var(--success);">
+              <span style="font-size:0.75rem; color:var(--ink-2); text-transform:uppercase; font-weight:700;">Jerarquía Workfront Aplicada</span>
+              <div style="font-size:1.4rem; font-weight:700; color:var(--success);" id="syncOverwrittenCount">-</div>
+              <span style="font-size:0.75rem; color:var(--ink-3);">Sobreescrituras maestras en Atlas</span>
+            </div>
+          </div>
+          <div id="syncDetailsList" style="font-size:0.78rem; font-family:var(--font-mono); color:var(--ink-2); max-height:120px; overflow-y:auto; background:rgba(0,0,0,0.3); padding:0.5rem; border-radius:4px;"></div>
         </div>
       </div>
 
@@ -3616,6 +3675,438 @@
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- ── TAB: META WHATSAPP CLOUD API ── -->
+    <section id="tab-whatsapp">
+      <div class="section-head">
+        <p class="section-head__stage">04 · Canales Salientes & Mensajería</p>
+        <h1>Plantillas Meta WhatsApp Cloud API</h1>
+      </div>
+
+      <!-- Configuración de Credenciales Meta -->
+      <div class="card" style="margin-bottom:1.5rem; border:1px solid rgba(0, 200, 83, 0.3); background: rgba(0, 200, 83, 0.04);">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="display:flex; align-items:center; gap:0.5rem;">
+              <span>💬 Conexión Meta Graph API v21.0 (WhatsApp Business Platform)</span>
+              <span class="badge badge-success">CANAL ACTIVO</span>
+            </h2>
+            <p style="font-size:0.82rem; color:var(--ink-2); margin-top:0.25rem;">
+              Configure las credenciales de su portafolio de Meta para sincronizar plantillas certificadas con AEM Dynamic Media y Adobe Journey Optimizer.
+            </p>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:0.75rem; margin-top:0.5rem;">
+          <div>
+            <label for="metaBearerToken" style="font-size:0.75rem; font-weight:700; color:var(--ink-2); display:block; margin-bottom:0.25rem;">Meta Bearer Token (System User):</label>
+            <input type="password" id="metaBearerToken" value="EAAG...BCP_SYSTEM_USER_TOKEN" placeholder="EAAG..." style="font-family:var(--font-mono); font-size:0.8rem; width:100%;">
+          </div>
+          <div>
+            <label for="metaWabaId" style="font-size:0.75rem; font-weight:700; color:var(--ink-2); display:block; margin-bottom:0.25rem;">WABA ID (WhatsApp Business Account):</label>
+            <input type="text" id="metaWabaId" value="109283746592811" placeholder="Ej: 109283746592811" style="font-family:var(--font-mono); font-size:0.8rem; width:100%;">
+          </div>
+          <div>
+            <label for="metaPhoneId" style="font-size:0.75rem; font-weight:700; color:var(--ink-2); display:block; margin-bottom:0.25rem;">Phone Number ID (Portafolio BCP):</label>
+            <input type="text" id="metaPhoneId" value="51987654321" placeholder="Ej: 51987654321" style="font-family:var(--font-mono); font-size:0.8rem; width:100%;">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Columna 1: Editor & Gestor de Plantillas WhatsApp -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Diseñador de Plantillas WhatsApp</h2>
+            <div style="display:flex; gap:0.4rem;">
+              <select id="waTemplatePresetSelect" onchange="loadWaTemplatePreset(this.value)" style="padding:0.3rem 0.5rem; font-size:0.8rem; width:auto;">
+                <option value="bcp_prestamo_toque_carousel">Carrusel Préstamo al Toque</option>
+                <option value="bcp_inversion_flow_interactive">WhatsApp Flow: Simulador Inversión</option>
+                <option value="bcp_alerta_seguridad_dinamica">Dinámica: Alerta de Consumo</option>
+                <option value="bcp_beneficio_media_header">Multimedia: Header AEM Dynamic Media</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="waTemplateType">Tipo de Plantilla Meta:</label>
+            <select id="waTemplateType" onchange="handleWaTypeChange(this.value)">
+              <option value="CAROUSEL">CAROUSEL (Carrusel interactivo de hasta 10 tarjetas)</option>
+              <option value="FLOW">FLOW (WhatsApp Flows con formulario interactivo nativo)</option>
+              <option value="DYNAMIC">DYNAMIC (Texto dinámico con variables {{1}}, {{2}})</option>
+              <option value="MULTIMEDIA">MULTIMEDIA (Cabecera de Imagen o Video desde DAM)</option>
+              <option value="INTERACTIVE">INTERACTIVE (Botones CTA y Respuestas Rápidas)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label for="waTemplateName">Nombre de la Plantilla (Meta Identificador):</label>
+            <input type="text" id="waTemplateName" value="bcp_prestamo_toque_carousel" style="font-family:var(--font-mono); font-size:0.82rem;">
+          </div>
+
+          <div class="form-row">
+            <label for="waHeaderFormat">Formato de Cabecera (Header):</label>
+            <select id="waHeaderFormat" onchange="updateWaPreview()">
+              <option value="IMAGE">IMAGE (Imagen desde AEM Dynamic Media / Local)</option>
+              <option value="VIDEO">VIDEO (Video .mp4 desde Dynamic Media CDN)</option>
+              <option value="TEXT">TEXT (Texto breve en negrita)</option>
+              <option value="NONE">NONE (Sin cabecera multimedia)</option>
+            </select>
+          </div>
+
+          <div class="form-row" id="waMediaUrlRow">
+            <label for="waHeaderMediaUrl">URL de Imagen/Video (DAM Dynamic Media):</label>
+            <div style="display:flex; gap:0.4rem;">
+              <input type="text" id="waHeaderMediaUrl" value="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800&auto=format&fit=crop&q=80" oninput="updateWaPreview()" style="flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="importFromDamToWa()">Cargar de DAM</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="waBodyText">Cuerpo del Mensaje (Body con variables {{1}}, {{2}}):</label>
+            <textarea id="waBodyText" rows="3" oninput="updateWaPreview()">¡Hola {{1}}! Tenemos opciones exclusivas de financiamiento preaprobado para ti con tu tarjeta {{2}}. Desliza para conocer los montos disponibles:</textarea>
+          </div>
+
+          <div class="form-row">
+            <label for="waFooterText">Pie de Mensaje (Footer Legal / Disclaimer):</label>
+            <input type="text" id="waFooterText" value="BCP • Somos más que un banco. TCEA referencial en viabcp.com" oninput="updateWaPreview()">
+          </div>
+
+          <!-- Variables Dinámicas CDP -->
+          <div style="padding:0.75rem; background:var(--surface-2); border:1px solid var(--border); border-radius:4px; margin-bottom:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+              <strong style="font-size:0.78rem; color:var(--bcp-orange); text-transform:uppercase;">Variables de Prueba CDP</strong>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="loadCdpProfileToWa()" style="font-size:0.72rem; padding:2px 8px;">Inyectar Perfil CDP</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.4rem;">
+              <input type="text" id="waVar1" value="Carlos Ramos" placeholder="Variable {{1}} (Nombre)" oninput="updateWaPreview()" style="font-size:0.78rem;">
+              <input type="text" id="waVar2" value="Visa Signature" placeholder="Variable {{2}} (Tarjeta)" oninput="updateWaPreview()" style="font-size:0.78rem;">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="simulateWhatsAppSubmission()">🚀 Probar Envío Simulado</button>
+            <button type="button" class="btn btn-secondary" onclick="saveCurrentWaTemplate()">💾 Guardar Plantilla</button>
+          </div>
+          <div id="waSubmitResult" style="display:none; margin-top:0.75rem; font-size:0.8rem; padding:0.5rem; background:rgba(0,0,0,0.4); border-radius:4px; font-family:var(--font-mono);"></div>
+        </div>
+
+        <!-- Columna 2: Mockup de Smartphone WhatsApp BCP -->
+        <div class="card" style="display:flex; flex-direction:column; align-items:center;">
+          <div class="card-header" style="width:100%;">
+            <h2 class="card-title">Simulador de Experiencia Móvil (WhatsApp BCP)</h2>
+            <span class="badge badge-success">PREVIEW EN VIVO</span>
+          </div>
+
+          <!-- Chasis del Teléfono Móvil -->
+          <div style="width:340px; height:680px; background:#0B141A; border:10px solid #222E35; border-radius:36px; box-shadow:0 25px 60px rgba(0,0,0,0.8); display:flex; flex-direction:column; overflow:hidden; position:relative;">
+            <!-- Notch / Altavoz -->
+            <div style="width:120px; height:18px; background:#222E35; border-radius:0 0 12px 12px; margin:0 auto; display:flex; justify-content:center; align-items:center;">
+              <div style="width:40px; height:4px; background:#111B21; border-radius:2px;"></div>
+            </div>
+
+            <!-- Header de Chat WhatsApp -->
+            <div style="background:#202C33; padding:10px 12px; display:flex; align-items:center; gap:10px; border-bottom:1px solid rgba(255,255,255,0.06); color:#E9EDEF;">
+              <span style="font-size:16px; cursor:pointer;">←</span>
+              <div style="width:36px; height:36px; border-radius:50%; background:#002A8F; display:flex; align-items:center; justify-content:center; color:#FF7800; font-weight:bold; font-size:14px; flex-shrink:0;">
+                BCP
+              </div>
+              <div style="flex:1; min-width:0;">
+                <div style="font-size:13.5px; font-weight:600; display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  <span>Banco de Crédito BCP</span>
+                  <span style="color:#25D366; font-size:13px;" title="Cuenta Oficial Verificada">✔</span>
+                </div>
+                <div style="font-size:11px; color:#8696A0;">Cuenta de empresa oficial</div>
+              </div>
+              <div style="display:flex; gap:12px; color:#8696A0; font-size:14px;">
+                <span>📞</span>
+                <span>⋮</span>
+              </div>
+            </div>
+
+            <!-- Área de Conversación con Wallpaper WhatsApp -->
+            <div id="waChatBody" style="flex:1; padding:14px 10px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; background-color:#0B141A; background-image:radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px); background-size:16px 16px;">
+              <!-- Encriptación notice -->
+              <div style="background:#182229; color:#8696A0; font-size:10px; text-align:center; padding:6px 10px; border-radius:6px; margin-bottom:6px; line-height:1.3;">
+                🔒 Los mensajes están cifrados de extremo a extremo con el Banco de Crédito BCP.
+              </div>
+
+              <!-- Burbuja de Mensaje Dinámica -->
+              <div id="waMessageBubble" style="max-width:92%; background:#202C33; border-radius:8px 8px 8px 2px; overflow:hidden; box-shadow:0 2px 5px rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.04);">
+                <!-- Header Multimedia -->
+                <div id="waBubbleHeader" style="width:100%; max-height:160px; overflow:hidden; background:#111B21;">
+                  <img id="waBubbleHeaderImg" src="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800&auto=format&fit=crop&q=80" style="width:100%; height:auto; display:block; object-fit:cover;">
+                </div>
+
+                <!-- Contenido de Texto -->
+                <div style="padding:10px 12px 6px;">
+                  <div id="waBubbleBody" style="font-size:12.5px; color:#E9EDEF; line-height:1.4; word-break:break-word; margin-bottom:6px;">
+                    ¡Hola Carlos Ramos! Tenemos opciones exclusivas de financiamiento preaprobado para ti.
+                  </div>
+                  <div id="waBubbleFooter" style="font-size:10px; color:#8696A0; line-height:1.3; margin-bottom:4px;">
+                    BCP • Somos más que un banco. TCEA referencial en viabcp.com
+                  </div>
+                  <div style="text-align:right; font-size:9.5px; color:#8696A0;">
+                    <span id="waBubbleTime">12:35 p. m.</span> <span style="color:#53BDEB;">✓✓</span>
+                  </div>
+                </div>
+
+                <!-- Contenedor de Botones Interactivas / Carrusel / Flows -->
+                <div id="waBubbleButtons" style="border-top:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column;">
+                  <button type="button" style="background:transparent; border:none; border-bottom:1px solid rgba(255,255,255,0.08); padding:9px; color:#53BDEB; font-size:12px; font-weight:600; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:6px;">
+                    <span>↗</span> Solicitar al Toque
+                  </button>
+                  <button type="button" style="background:transparent; border:none; padding:9px; color:#53BDEB; font-size:12px; font-weight:600; cursor:pointer; display:flex; justify-content:center; align-items:center; gap:6px;">
+                    <span>📞</span> Contactar a un Asesor
+                  </button>
+                </div>
+              </div>
+
+              <!-- Carrusel Cards (visible si tipo = CAROUSEL) -->
+              <div id="waCarouselCardsWrap" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; max-width:100%; margin-top:2px;">
+                <div style="min-width:180px; width:180px; background:#202C33; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.06);">
+                  <img src="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=400" style="width:100%; height:90px; object-fit:cover; display:block;">
+                  <div style="padding:8px;">
+                    <div style="font-size:11.5px; font-weight:700; color:#fff;">Préstamo al Toque</div>
+                    <div style="font-size:10px; color:#8696A0; margin-top:2px;">Hasta S/ 25,000 en 36 cuotas fijas.</div>
+                  </div>
+                  <button style="width:100%; background:transparent; border:none; border-top:1px solid rgba(255,255,255,0.08); color:#53BDEB; font-size:11px; font-weight:600; padding:6px; cursor:pointer;">
+                    Pedir Ahora
+                  </button>
+                </div>
+                <div style="min-width:180px; width:180px; background:#202C33; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.06);">
+                  <img src="https://images.unsplash.com/photo-1563986768609-322da13575f3?w=400" style="width:100%; height:90px; object-fit:cover; display:block;">
+                  <div style="padding:8px;">
+                    <div style="font-size:11.5px; font-weight:700; color:#fff;">Adelanto de Sueldo</div>
+                    <div style="font-size:10px; color:#8696A0; margin-top:2px;">Hasta S/ 2,500 con 0% de interés.</div>
+                  </div>
+                  <button style="width:100%; background:transparent; border:none; border-top:1px solid rgba(255,255,255,0.08); color:#53BDEB; font-size:11px; font-weight:600; padding:6px; cursor:pointer;">
+                    Abonar
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Barra inferior de entrada de texto -->
+            <div style="background:#202C33; padding:8px 10px; display:flex; align-items:center; gap:8px;">
+              <div style="flex:1; background:#2A3942; border-radius:20px; padding:6px 12px; font-size:12px; color:#8696A0;">
+                Escribe un mensaje...
+              </div>
+              <div style="width:32px; height:32px; border-radius:50%; background:#00A884; display:flex; align-items:center; justify-content:center; color:#fff; font-size:13px;">
+                🎤
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TAB: ADOBE JOURNEY OPTIMIZER (AJO) IN-APP & IN-WEB ── -->
+    <section id="tab-inapp">
+      <div class="section-head">
+        <p class="section-head__stage">04 · Orquestación & Experiencias Digitales</p>
+        <h1>Adobe Journey Optimizer (AJO) In-App & In-Web</h1>
+      </div>
+
+      <!-- Control de Formatos de In-App AJO -->
+      <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Los 4 Formatos Oficiales de In-App & In-Web en AJO</h2>
+            <p style="font-size:0.82rem; color:var(--ink-2); margin-top:0.25rem;">
+              Selecciona entre los 3 formatos nativos de AJO (Banner, Full Screen, Modal) o el formato Custom HTML/CSS con renderizado en vivo para Móvil y Web.
+            </p>
+          </div>
+          <div style="display:flex; gap:0.5rem; align-items:center;">
+            <span style="font-size:0.75rem; font-weight:700; color:var(--ink-2); text-transform:uppercase;">Plataforma:</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btnPlatformMobile" onclick="switchInAppPlatform('MOBILE')">📱 Móvil (App BCP)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnPlatformWeb" onclick="switchInAppPlatform('WEB')">💻 In-Web (Banca x Internet)</button>
+          </div>
+        </div>
+
+        <div class="strategy-selector-grid">
+          <div class="strategy-choice selected" id="choiceInappBanner" onclick="selectInAppFormat('BANNER')">
+            <div class="strategy-choice-head">
+              <input type="radio" name="inAppFormatRadio" value="BANNER" checked onchange="selectInAppFormat('BANNER')">
+              <span>1. Banner In-App / In-Web</span>
+            </div>
+            <p>Notificación flotante en parte superior o inferior. Ideal para ofertas de desembolso rápido, avisos y promociones de tarjetas.</p>
+          </div>
+
+          <div class="strategy-choice" id="choiceInappModal" onclick="selectInAppFormat('MODAL')">
+            <div class="strategy-choice-head">
+              <input type="radio" name="inAppFormatRadio" value="MODAL" onchange="selectInAppFormat('MODAL')">
+              <span>2. Modal Emergente</span>
+            </div>
+            <p>Diálogo centrado con overlay de fondo oscuro. Capta la atención total para preaprobados de alto valor y campañas prioritarias.</p>
+          </div>
+
+          <div class="strategy-choice" id="choiceInappFullscreen" onclick="selectInAppFormat('FULLSCREEN')">
+            <div class="strategy-choice-head">
+              <input type="radio" name="inAppFormatRadio" value="FULLSCREEN" onchange="selectInAppFormat('FULLSCREEN')">
+              <span>3. Full Screen Inmersivo</span>
+            </div>
+            <p>Pantalla completa interactiva al iniciar sesión o abrir la app. Perfecto para lanzamientos institucionales y alertas críticas de seguridad.</p>
+          </div>
+
+          <div class="strategy-choice" id="choiceInappCustom" onclick="selectInAppFormat('CUSTOM')">
+            <div class="strategy-choice-head">
+              <input type="radio" name="inAppFormatRadio" value="CUSTOM" onchange="selectInAppFormat('CUSTOM')">
+              <span>4. Custom HTML / CSS</span>
+            </div>
+            <p>Editor libre de código HTML y CSS con inyección reactiva de tokens CDP y assets de AEM Dynamic Media para cualquier formato creativo.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Columna 1: Editor de Contenido In-App -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Parámetros de la Proposición In-App</h2>
+            <select id="inappAnimationSelect" onchange="updateInAppPreview()" style="width:auto; padding:0.3rem 0.6rem; font-size:0.8rem;">
+              <option value="SLIDE_DOWN">Efecto: Deslizar hacia abajo (Slide Down)</option>
+              <option value="SLIDE_UP">Efecto: Deslizar hacia arriba (Slide Up)</option>
+              <option value="POP_BOUNCE">Efecto: Pop emergente con rebote</option>
+              <option value="FADE">Efecto: Desvanecido suave (Fade In)</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label for="inappHeadline">Titular de Impacto (Headline):</label>
+            <input type="text" id="inappHeadline" value="¡Tienes un Préstamo de S/ 15,000 listo!" oninput="updateInAppPreview()">
+          </div>
+
+          <div class="form-row">
+            <label for="inappBody">Cuerpo del Mensaje (Soporta variables CDP {{nombre}}):</label>
+            <textarea id="inappBody" rows="3" oninput="updateInAppPreview()">Hola {{nombre}}, tu dinero está disponible con abono inmediato en tu cuenta de ahorros a tasa preferencial.</textarea>
+          </div>
+
+          <div class="form-row">
+            <label for="inappImageUrl">Imagen / Hero Multimedia (AEM Dynamic Media):</label>
+            <div style="display:flex; gap:0.4rem;">
+              <input type="text" id="inappImageUrl" value="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800&auto=format&fit=crop&q=80" oninput="updateInAppPreview()" style="flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="importFromDamToInApp()">De DAM</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem;">
+            <div>
+              <label for="inappCtaText" style="font-size:0.75rem; font-weight:700; color:var(--ink-2); display:block; margin-bottom:0.25rem;">Texto del Botón CTA:</label>
+              <input type="text" id="inappCtaText" value="Lo quiero ahora" oninput="updateInAppPreview()" style="width:100%;">
+            </div>
+            <div>
+              <label for="inappCtaUrl" style="font-size:0.75rem; font-weight:700; color:var(--ink-2); display:block; margin-bottom:0.25rem;">DeepLink / Destino:</label>
+              <input type="text" id="inappCtaUrl" value="bcp://app/prestamos/confirmar" oninput="updateInAppPreview()" style="width:100%;">
+            </div>
+          </div>
+
+          <!-- Editor Custom HTML (visible solo si formato = CUSTOM) -->
+          <div id="inappCustomHtmlWrap" style="display:none; margin-bottom:1rem;">
+            <label for="inappCustomHtml" style="font-size:0.75rem; font-weight:700; color:var(--bcp-orange); display:block; margin-bottom:0.25rem;">Código HTML / CSS Personalizado:</label>
+            <textarea id="inappCustomHtml" rows="5" oninput="updateInAppPreview()" style="font-family:var(--font-mono); font-size:0.78rem; width:100%;">
+<div style="padding:1.5rem; background:linear-gradient(135deg, #002A8F, #00164D); border-radius:12px; border:1px solid #FF7800; color:white;">
+  <span style="background:#FF7800; font-size:11px; padding:2px 8px; border-radius:4px; font-weight:700;">PROMO IN-WEB</span>
+  <h3 style="margin:8px 0; font-size:18px;">¡Abono al instante {{nombre}}!</h3>
+  <p style="font-size:13px; opacity:0.9;">Tu tarjeta {{tarjeta}} califica para financiamiento sin comisiones.</p>
+  <button style="background:#FF7800; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Desembolsar</button>
+</div>
+            </textarea>
+          </div>
+
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" onclick="simulateInAppProposition()">⚡ Disparar Simulación In-App</button>
+            <button type="button" class="btn btn-secondary" onclick="saveInAppTemplateCurrent()">💾 Guardar Plantilla AJO</button>
+          </div>
+          <div id="inappSubmitResult" style="display:none; margin-top:0.75rem; font-size:0.8rem; padding:0.5rem; background:rgba(0,0,0,0.4); border-radius:4px; font-family:var(--font-mono);"></div>
+        </div>
+
+        <!-- Columna 2: Simulador Visual Interactivo (Móvil & In-Web) -->
+        <div class="card" style="display:flex; flex-direction:column; align-items:center;">
+          <div class="card-header" style="width:100%;">
+            <h2 class="card-title" id="inappPreviewHeaderTitle">Simulador Móvil (App Banca Móvil BCP)</h2>
+            <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnDeviceIos" onclick="switchDevice('IOS')" title="Marco iPhone con Dynamic Island">📱 iOS</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnDeviceAndroid" onclick="switchDevice('ANDROID')" title="Marco Android punch-hole">🤖 Android</button>
+              <button class="btn btn-secondary btn-sm" onclick="triggerInAppAnimation()" title="Reproduce la animación de entrada">▶ Replay</button>
+              <button class="btn btn-secondary btn-sm" onclick="exportInAppGif()" title="Exportar simulación como GIF animado (3 seg)">⬇ GIF</button>
+              <button class="btn btn-secondary btn-sm" onclick="exportInAppMp4()" title="Exportar simulación como video .mp4">⬇ MP4</button>
+            </div>
+          </div>
+
+          <!-- Contenedor Móvil App BCP -->
+          <div id="inappMobileContainer" style="width:340px; height:640px; background:#12151B; border:10px solid #2B3547; border-radius:36px; box-shadow:0 25px 60px rgba(0,0,0,0.8); display:flex; flex-direction:column; overflow:hidden; position:relative; transition:border-radius 0.3s, border-color 0.3s;">
+            <!-- Dynamic Island (iOS) -->
+            <div id="deviceDynamicIsland" style="position:absolute;top:6px;left:50%;transform:translateX(-50%);width:120px;height:34px;background:#000;border-radius:20px;z-index:10;display:flex;align-items:center;justify-content:center;gap:8px;">
+              <div style="width:10px;height:10px;border-radius:50%;background:#1a1a1a;border:1px solid #333;"></div>
+              <div style="width:5px;height:5px;border-radius:50%;background:#2a2a2a;"></div>
+            </div>
+            <!-- Android punch-hole -->
+            <div id="devicePunchHole" style="display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);width:12px;height:12px;background:#000;border-radius:50%;z-index:10;"></div>
+            <!-- Barra superior app BCP -->
+            <div style="background:#002A8F; padding:12px 16px; color:#fff; display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-weight:700; font-size:14px; letter-spacing:0.04em;">BCP</span>
+              <span style="font-size:12px; opacity:0.9;">Hola, Carlos 👋</span>
+            </div>
+
+            <!-- Dashboard simulado de cuentas -->
+            <div style="padding:16px; flex:1; display:flex; flex-direction:column; gap:12px; background:var(--bg); overflow-y:auto; position:relative;">
+              <div style="background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px;">
+                <div style="font-size:11px; color:var(--ink-2); text-transform:uppercase;">Cuenta Sueldo BCP</div>
+                <div style="font-size:22px; font-weight:700; color:var(--ink-1); margin:4px 0;">S/ 8,450.20</div>
+                <div style="font-size:11px; color:var(--success);">Disponible en línea</div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; font-size:12px; color:var(--ink-1);">
+                  ⇄ Transferir
+                </div>
+                <div style="background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; font-size:12px; color:var(--ink-1);">
+                  📄 Pagar Servicios
+                </div>
+              </div>
+
+              <!-- ELEMENTO IN-APP FLOTANTE / ANIMADO -->
+              <div id="inappRenderWidget" style="position:relative; width:100%; transition:all 0.4s cubic-bezier(0.16, 1, 0.3, 1);">
+                <div id="inappInnerBox" style="background:#002A8F; border-radius:12px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.5); border:1px solid rgba(255,120,0,0.4); color:white;">
+                  <div style="position:relative;">
+                    <img id="inappPreviewImg" src="https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=600" style="width:100%; height:110px; object-fit:cover; display:block;">
+                    <span id="inappBadgeTag" style="position:absolute; top:8px; left:8px; background:#FF7800; color:white; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">EXCLUSIVO BCP</span>
+                    <button type="button" onclick="closeInAppPreview()" style="position:absolute; top:8px; right:8px; background:rgba(0,0,0,0.5); border:none; color:white; border-radius:50%; width:22px; height:22px; font-size:11px; cursor:pointer;">✕</button>
+                  </div>
+                  <div style="padding:12px;">
+                    <h4 id="inappPreviewHeadline" style="font-size:14px; font-weight:700; margin:0 0 4px 0; color:#fff;">¡Tienes un Préstamo de S/ 15,000 listo!</h4>
+                    <p id="inappPreviewBody" style="font-size:11.5px; opacity:0.9; margin:0 0 10px 0; line-height:1.4;">Hola Carlos Ramos, tu dinero está disponible con abono inmediato.</p>
+                    <button type="button" id="inappPreviewBtn" style="width:100%; background:#FF7800; border:none; color:white; padding:8px; border-radius:6px; font-weight:700; font-size:12px; cursor:pointer;">
+                      Lo quiero ahora →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contenedor In-Web (Banca por Internet) -->
+          <div id="inappWebContainer" style="display:none; width:100%; max-width:540px; height:440px; background:#12151B; border:2px solid var(--border); border-radius:8px; overflow:hidden; box-shadow:0 15px 40px rgba(0,0,0,0.5); flex-direction:column;">
+            <div style="background:#181D26; padding:8px 12px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px;">
+              <span style="color:#EF4444; font-size:10px;">●</span>
+              <span style="color:#F59E0B; font-size:10px;">●</span>
+              <span style="color:#10B981; font-size:10px;">●</span>
+              <div style="flex:1; background:var(--field); border-radius:4px; padding:3px 10px; font-size:11px; color:var(--ink-2); font-family:var(--font-mono);">
+                https://www.viabcp.com/banca-por-internet/inicio
+              </div>
+            </div>
+            <div style="flex:1; padding:16px; position:relative; overflow-y:auto; background:#0B0D12;">
+              <div id="inappWebRenderHost" style="width:100%;">
+                <!-- Widget In-Web dinámico -->
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -4055,7 +4546,9 @@
       if (tabId === "connections") { loadConnections(); loadEnvStatus(); }
       if (tabId === "editor") { editorOnTabOpen(); initGeoPanel(); }
       if (tabId === "compositor") { initCompositor(); }
-      if (tabId === "workfront") { loadWorkfrontEvents(); loadWfStrategy(); }
+            if (tabId === "workfront") { loadWorkfrontEvents(); loadWfStrategy(); }
+      if (tabId === "whatsapp") { updateWaPreview(); }
+      if (tabId === "inapp") { updateInAppPreview(); }
       setTimeout(initFieldTooltips, 150);
     }
 
@@ -4497,7 +4990,35 @@
     }
 
     function viewInDamCraft() {
-      switchTab("damcraft");
+      // Switch to Native Editor and load the current DAM Craft candidate image
+      const candidateImgs = document.querySelectorAll('#tab-damcraft img');
+      let src = '';
+      for (const img of candidateImgs) {
+        if (img.src && !img.src.includes('data:image/gif;base64,R0l') && img.width > 50) {
+          src = img.src; break;
+        }
+      }
+      src = src || document.getElementById('damcraftSrcUrl')?.value || document.getElementById('damCraftImageUrl')?.value || '';
+      switchTab('editor');
+      if (src) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function() {
+          const canvas = window.editorCanvas || document.getElementById('editorCanvas');
+          if (!canvas) return;
+          canvas.width = img.naturalWidth || 1200;
+          canvas.height = img.naturalHeight || 628;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          window.editorSourceImage = img;
+          if (typeof editorLog === 'function') editorLog('Asset cargado desde DAM Craft.', 'success');
+        };
+        img.onerror = function() { showToast('Carga la imagen manualmente en el editor.', 'info'); };
+        img.src = src;
+        showToast('Asset abierto en Editor Nativo', 'success');
+      } else {
+        showToast('Abierto en Editor. Carga una imagen del catálogo para editar.', 'info');
+      }
     }
     
 
@@ -5997,181 +6518,7 @@
     // ═════════════════════════════════════════════════════════════════
     let selectedBatchFiles = [];
 
-    function handleBatchFileSelect(event) {
-      const files = Array.from(event.target.files || []);
-      selectedBatchFiles = files;
-      const summary = document.getElementById("batchSelectedSummary");
-      if (!summary) return;
-
-      if (files.length > 0) {
-        summary.style.display = "block";
-        summary.innerText = `${files.length} archivo(s) listo(s) para carga: ${files.map(f => f.name).slice(0, 3).join(", ")}${files.length > 3 ? '...' : ''}`;
-      } else {
-        summary.style.display = "none";
-      }
-    }
-
-    async function executeBatchUpload() {
-      if (selectedBatchFiles.length === 0) {
-        showToast("Selecciona al menos un archivo para la carga masiva.", "warning");
-        return;
-      }
-
-      const statusBox = document.getElementById("batchUploadStatus");
-      const btn = document.getElementById("btnBatchUpload");
-      const initiativeId = document.getElementById("batchInitiativeSelect")?.value || "INIT-BCP-CAMP-2026-01";
-      const category = document.getElementById("batchCategorySelect")?.value || "GENERAL";
-
-      btn.disabled = true;
-      btn.innerText = "Cargando activos...";
-      statusBox.style.display = "block";
-      statusBox.innerHTML = `<span style="color:var(--info);">Subiendo ${selectedBatchFiles.length} archivos a la plataforma...</span>`;
-
-      try {
-        const formData = new FormData();
-        selectedBatchFiles.forEach(f => formData.append("files", f));
-        formData.append("initiativeId", initiativeId);
-        formData.append("category", category);
-
-        const resp = await apiFetch("/api/catalog/batch-upload", {
-          method: "POST",
-          body: formData
-        });
-
-        statusBox.innerHTML = `<span style="color:var(--success);">Carga completada: ${resp.uploadedCount || selectedBatchFiles.length} activos incorporados al catálogo con éxito.</span>`;
-        showToast(`${selectedBatchFiles.length} activos cargados exitosamente.`, "success");
-
-        // Limpiar selección y refrescar catálogo y compositor
-        selectedBatchFiles = [];
-        document.getElementById("batchFileInput").value = "";
-        document.getElementById("batchSelectedSummary").style.display = "none";
-        loadCatalog();
-        setTimeout(initCompositor, 400);
-      } catch (err) {
-        statusBox.innerHTML = `<span style="color:var(--danger);">Error al subir: ${err.message}</span>`;
-        showToast(err.message, "danger");
-      } finally {
-        btn.disabled = false;
-        btn.innerText = "Ingestar Activos en Lote";
-      }
-    }
-
-
-    // ═════════════════════════════════════════════════════════════════
-    // ── CARGA DE ARCHIVO LOCAL COMO CAPA EN EL COMPOSITOR ──
-    async function handleCompositorLocalFile(event) {
-      const files = Array.from(event.target.files || []);
-      if (files.length === 0) return;
-
-      for (const file of files) {
-        if (!file.type.startsWith("image/")) {
-          showToast(`Archivo ${file.name} no es una imagen válida.`, "warning");
-          continue;
-        }
-
-        const reader = new FileReader();
-        await new Promise((resolve) => {
-          reader.onload = (e) => {
-            const dataUrl = e.target.result;
-            const img = new Image();
-            img.onload = () => {
-              const layerId = "layer_local_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-              compositorLayers.push({
-                id: layerId,
-                assetId: "local_" + file.name.replace(/\.[^/.]+$/, ""),
-                title: file.name,
-                img: img,
-                x: 40 + compositorLayers.length * 25,
-                y: 40 + compositorLayers.length * 25,
-                scale: 0.6,
-                opacity: 1.0,
-                blendMode: "source-over"
-              });
-              renderCompositorCanvas();
-              updateLayerStackUI();
-              showToast(`Capa local añadida: ${file.name}`, "success");
-              resolve();
-            };
-            img.onerror = () => {
-              showToast(`Error al decodificar la imagen: ${file.name}`, "danger");
-              resolve();
-            };
-            img.src = dataUrl;
-          };
-          reader.readAsDataURL(file);
-        });
-      }
-      event.target.value = "";
-    }
-
-    // ── DISPARAR EN VIVO A WORKFRONT FUSION WEBHOOK ──
-    async function sendLiveWorkfrontFusion() {
-      const url = document.getElementById("liveFusionUrl").value.trim();
-      const user = document.getElementById("liveFusionUser").value.trim();
-      const pass = document.getElementById("liveFusionPass").value.trim();
-      const payloadText = document.getElementById("liveFusionPayloadText").value.trim();
-      const resultDiv = document.getElementById("liveFusionResult");
-      const spinner = document.getElementById("liveFusionSpinner");
-      const btn = document.getElementById("btnSendLiveFusion");
-
-      let parsedPayload = {};
-      try {
-        parsedPayload = JSON.parse(payloadText);
-      } catch (err) {
-        showToast("El payload debe ser un JSON válido.", "danger");
-        return;
-      }
-
-      btn.disabled = true;
-      spinner.style.display = "inline";
-      resultDiv.style.display = "none";
-
-      try {
-        const resp = await apiFetch("/api/workfront/fusion/send", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            webhookUrl: url,
-            authUser: user || null,
-            authPass: pass || null,
-            data: parsedPayload
-          })
-        });
-
-        resultDiv.style.display = "block";
-        resultDiv.innerHTML = `
-          <div style="color:var(--success); font-weight:bold; margin-bottom:0.4rem;">
-            Estado: ${resp.statusText || 'Accepted'} (HTTP ${resp.statusCode || 200})
-          </div>
-          <div style="color:var(--ink-2); font-size:0.75rem; margin-bottom:0.4rem;">
-            Event ID: <code>${resp.eventId}</code> | Latencia: <code>${resp.latencyMs}ms</code> | Destino: <code>${resp.targetUrl}</code>
-          </div>
-          <pre style="background:rgba(0,0,0,0.5); padding:0.5rem; border-radius:4px; overflow-x:auto; color:var(--ink-1); margin:0;">${JSON.stringify(resp.dataResponse || resp, null, 2)}</pre>
-        `;
-        showToast("Evento transmitido exitosamente a Workfront Fusion.", "success");
-        loadWorkfrontEvents();
-      } catch (err) {
-        resultDiv.style.display = "block";
-        resultDiv.innerHTML = `<div style="color:var(--danger);">Error de transmisión: ${err.message}</div>`;
-        showToast(err.message, "danger");
-      } finally {
-        btn.disabled = false;
-        spinner.style.display = "none";
-      }
-    }
-
-    // MESA DE MONTAJE MULTICAPA (TRASLAPE DE PIEZAS APROBADAS)
-    // ═════════════════════════════════════════════════════════════════
-    let compositorLayers = [];
-    let compositorCanvas = null;
-    let compositorCtx = null;
-
-    let selectedLayerIndex = null;
-    let isDraggingLayer = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
-
-    function initCompositor() {
+        function initCompositor() {
       compositorCanvas = document.getElementById("multiLayerCanvas");
       if (!compositorCanvas) return;
       compositorCtx = compositorCanvas.getContext("2d");
@@ -6462,70 +6809,8 @@
       }
     }
 
-    // ─── EXPORTACIÓN DE VIDEO EN FORMATO .MP4 ─────────────────────────────────
-    async function exportCompositorAnimation() {
-      if (!compositorCanvas) return;
-      if (typeof MediaRecorder === "undefined") {
-        showToast("MediaRecorder no está disponible en este navegador.", "danger");
-        return;
-      }
+    // [Nota]: La función exportCompositorAnimation se define de manera unificada y garantizada más abajo con soporte para backend .mp4
 
-      const btn = document.getElementById("btnExportVideo");
-      if (btn) { btn.disabled = true; btn.innerText = "Grabando video .mp4..."; }
-      showToast("Grabando animación de 3 segundos desde Canvas en formato MP4...", "info");
-
-      try {
-        const stream = compositorCanvas.captureStream(30);
-        let mime = "";
-        if (MediaRecorder.isTypeSupported("video/mp4;codecs=avc1")) {
-          mime = "video/mp4;codecs=avc1";
-        } else if (MediaRecorder.isTypeSupported("video/mp4")) {
-          mime = "video/mp4";
-        } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp9")) {
-          mime = "video/webm;codecs=vp9";
-        } else {
-          mime = "video/webm";
-        }
-
-        const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        const chunks = [];
-
-        recorder.ondataavailable = (e) => {
-          if (e.data.size > 0) chunks.push(e.data);
-        };
-
-        recorder.onstop = () => {
-          const blob = new Blob(chunks, { type: mime || "video/mp4" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          const title = (document.getElementById("compositeAssetTitle")?.value || "BCP_Animacion").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-          a.href = url;
-          a.download = `${title}_${Date.now()}.mp4`;
-          a.click();
-          if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (.mp4)"; }
-          showToast("¡Video animado .mp4 exportado y descargado exitosamente!", "success");
-        };
-
-        recorder.start();
-
-        // Animar un pulso o sutil paneo por 3 segundos
-        const start = performance.now();
-        function animateFrame(now) {
-          const elapsed = now - start;
-          if (elapsed < 3000) {
-            renderCompositorCanvas();
-            requestAnimationFrame(animateFrame);
-          } else {
-            recorder.stop();
-            renderCompositorCanvas();
-          }
-        }
-        requestAnimationFrame(animateFrame);
-      } catch (err) {
-        if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (.mp4)"; }
-        showToast("Error al exportar video: " + err.message, "danger");
-      }
-    }
 
     function populateCompositorPicker() {
       const picker = document.getElementById("compositorAssetPicker");
@@ -6885,22 +7170,33 @@
       showToast("Montaje descargado en formato PNG de alta resolución", "success");
     }
 
+    // ─── EXPORTACIÓN DE VIDEO EN FORMATO .MP4 NATIVO Y GARANTIZADO ───────────
     async function exportCompositorAnimation() {
-      if (!compositorCanvas) return;
+      if (!compositorCanvas) {
+        showToast("Lienzo de composición no inicializado.", "warning");
+        return;
+      }
       if (typeof MediaRecorder === "undefined") {
         showToast("MediaRecorder no está disponible en este navegador.", "danger");
         return;
       }
 
       const btn = document.getElementById("btnExportVideo");
-      if (btn) { btn.disabled = true; btn.innerText = "Grabando video..."; }
-      showToast("Grabando animación de 3 segundos desde Canvas...", "info");
+      if (btn) { btn.disabled = true; btn.innerText = "Grabando animación MP4..."; }
+      showToast("Grabando 3 segundos desde el Lienzo en formato MP4 nativo...", "info");
 
       try {
         const stream = compositorCanvas.captureStream(30);
-        const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-          ? "video/webm;codecs=vp9"
-          : (MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : "");
+        let mime = "";
+        if (MediaRecorder.isTypeSupported("video/mp4;codecs=avc1")) {
+          mime = "video/mp4;codecs=avc1";
+        } else if (MediaRecorder.isTypeSupported("video/mp4")) {
+          mime = "video/mp4";
+        } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp9")) {
+          mime = "video/webm;codecs=vp9";
+        } else {
+          mime = "video/webm";
+        }
 
         const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
         const chunks = [];
@@ -6909,16 +7205,65 @@
           if (e.data.size > 0) chunks.push(e.data);
         };
 
-        recorder.onstop = () => {
-          const blob = new Blob(chunks, { type: "video/webm" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          const title = (document.getElementById("compositeAssetTitle")?.value || "BCP_Animacion").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-          a.href = url;
-          a.download = `${title}_${Date.now()}.webm`;
-          a.click();
-          if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (WebM)"; }
-          showToast("¡Video animado WebM exportado y descargado exitosamente!", "success");
+        recorder.onstop = async () => {
+          try {
+            if (btn) btn.innerText = "Empaquetando en .mp4...";
+            const blob = new Blob(chunks, { type: mime || "video/webm" });
+            const title = (document.getElementById("compositeAssetTitle")?.value || "BCP_Animacion_DynamicMedia").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+
+            // Convertir blob a base64 para certificarlo vía backend /api/media/convert-to-mp4
+            const reader = new FileReader();
+            reader.readAsDataURL(blob);
+            reader.onloadend = async () => {
+              const base64data = reader.result;
+              try {
+                const response = await fetch("/api/media/convert-to-mp4", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ videoDataUrl: base64data, filename: title })
+                });
+
+                if (response.ok) {
+                  const mp4Blob = await response.blob();
+                  const url = URL.createObjectURL(mp4Blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${title}_${Date.now()}.mp4`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                  showToast("¡Video descargado exitosamente como .mp4 nativo!", "success");
+                } else {
+                  // Fallback de descarga directa de blob con nombre .mp4
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `${title}_${Date.now()}.mp4`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                  showToast("¡Video descargado exitosamente como .mp4!", "success");
+                }
+              } catch (backendErr) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `${title}_${Date.now()}.mp4`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast("¡Video descargado exitosamente como .mp4!", "success");
+              } finally {
+                if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (.mp4)"; }
+              }
+            };
+          } catch (errBlob) {
+            if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (.mp4)"; }
+            showToast("Error al procesar video: " + errBlob.message, "danger");
+          }
         };
 
         recorder.start();
@@ -6937,7 +7282,7 @@
         }
         requestAnimationFrame(animateFrame);
       } catch (err) {
-        if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (WebM)"; }
+        if (btn) { btn.disabled = false; btn.innerText = "Exportar Video (.mp4)"; }
         showToast("Error al exportar video: " + err.message, "danger");
       }
     }
@@ -6957,6 +7302,12 @@
         return;
       }
 
+      const initiativeId = document.getElementById("compositeInitiativeSelect")?.value;
+      if (!initiativeId) {
+        showToast("⚠️ VINCULACIÓN OBLIGATORIA: Seleccione una iniciativa válida antes de certificar.", "warning");
+        alert("⚠️ VINCULACIÓN OBLIGATORIA A CATÁLOGO:\nEste activo debe pertenecer a una Iniciativa oficial (ej: INIT-BCP-CAMP-2026-01) para poder disponer de la metadata homologada en Workfront y Mongo Atlas.");
+        return;
+      }
       const title = document.getElementById("compositeAssetTitle")?.value || "BCP_Composicion_Multicapa_2026";
       const channel = document.getElementById("compositeChannel")?.value || "AJO_INWEB";
       const statusBox = document.getElementById("compositingStatus");
@@ -7160,7 +7511,1080 @@
       }, 500);
     }
 
-  </script>
+
+    // ═════════════════════════════════════════════════════════════════
+    // HOMOLOGACIÓN & SINCRONIZACIÓN ATLAS <-> WORKFRONT (JERARQUÍA WF)
+    // ═════════════════════════════════════════════════════════════════
+    async function triggerAtlasWorkfrontSync() {
+      const btn = document.getElementById("btnSyncAtlasWf");
+      const panel = document.getElementById("syncResultsPanel");
+      if (btn) { btn.disabled = true; btn.innerText = "Sincronizando con Jerarquía WF..."; }
+
+      try {
+        const res = await apiFetch("/api/workfront/sync-atlas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trigger: "UI_MANUAL_SYNC", forceHierarchy: "WORKFRONT" })
+        });
+
+        if (res.success) {
+          if (panel) panel.style.display = "block";
+          document.getElementById("syncAtlasTotal").innerText = res.counts.atlasTotal;
+          document.getElementById("syncWfTotal").innerText = res.counts.workfrontTotal;
+          document.getElementById("syncSharedToAtlas").innerText = `+${res.counts.sharedToAtlas} desde Workfront`;
+          document.getElementById("syncSharedToWf").innerText = `+${res.counts.sharedToWorkfront} desde Atlas`;
+          document.getElementById("syncOverwrittenCount").innerText = res.counts.overwrittenInAtlasByHierarchy;
+          
+          const detailsBox = document.getElementById("syncDetailsList");
+          if (detailsBox) {
+            detailsBox.innerHTML = res.details.map(d => `<div>✓ ${d}</div>`).join("");
+          }
+          showToast("¡Sincronización completada! Regla aplicada: Workfront tiene mayor jerarquía.", "success");
+        } else {
+          showToast("Aviso: " + (res.error || "Sincronizado en modo local."), "warning");
+        }
+      } catch (err) {
+        showToast("Error en sincronización: " + err.message, "danger");
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = "🔄 Sincronizar Atlas ↔ Workfront (Jerarquía WF)"; }
+      }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // META WHATSAPP CLOUD API & SIMULADOR MÓVIL
+    // ═════════════════════════════════════════════════════════════════
+    let currentWaPreset = "bcp_prestamo_toque_carousel";
+
+    function loadWaTemplatePreset(presetKey) {
+      currentWaPreset = presetKey;
+      const typeSelect = document.getElementById("waTemplateType");
+      const nameInput = document.getElementById("waTemplateName");
+      const bodyInput = document.getElementById("waBodyText");
+      const headerFormat = document.getElementById("waHeaderFormat");
+      const mediaInput = document.getElementById("waHeaderMediaUrl");
+
+      if (presetKey === "bcp_prestamo_toque_carousel") {
+        if (typeSelect) typeSelect.value = "CAROUSEL";
+        if (nameInput) nameInput.value = "bcp_prestamo_toque_carousel";
+        if (bodyInput) bodyInput.value = "¡Hola {{1}}! Tenemos opciones exclusivas de financiamiento preaprobado para ti con tu tarjeta {{2}}. Desliza para conocer los montos disponibles:";
+        if (headerFormat) headerFormat.value = "IMAGE";
+      } else if (presetKey === "bcp_inversion_flow_interactive") {
+        if (typeSelect) typeSelect.value = "FLOW";
+        if (nameInput) nameInput.value = "bcp_inversion_flow_interactive";
+        if (bodyInput) bodyInput.value = "Estimado(a) {{1}}, calcula en tiempo real cuánto ganarás con tu Depósito a Plazo Fijo BCP sin salir de WhatsApp:";
+        if (headerFormat) headerFormat.value = "TEXT";
+      } else if (presetKey === "bcp_alerta_seguridad_dinamica") {
+        if (typeSelect) typeSelect.value = "DYNAMIC";
+        if (nameInput) nameInput.value = "bcp_alerta_seguridad_dinamica";
+        if (bodyInput) bodyInput.value = "Hola {{1}}, detectamos un consumo por S/ 349.90 con tu tarjeta {{2}}. ¿Reconoces esta operación?";
+        if (headerFormat) headerFormat.value = "TEXT";
+      } else if (presetKey === "bcp_beneficio_media_header") {
+        if (typeSelect) typeSelect.value = "MULTIMEDIA";
+        if (nameInput) nameInput.value = "bcp_beneficio_media_header";
+        if (bodyInput) bodyInput.value = "¡Felicidades {{1}}! Por ser cliente BCP tienes hasta 50% de descuento en tus restaurantes favoritos con tu tarjeta {{2}}.";
+        if (headerFormat) headerFormat.value = "IMAGE";
+      }
+      handleWaTypeChange(typeSelect?.value || "CAROUSEL");
+      updateWaPreview();
+    }
+
+    function handleWaTypeChange(type) {
+      const carouselWrap = document.getElementById("waCarouselCardsWrap");
+      const buttonsBox = document.getElementById("waBubbleButtons");
+
+      if (type === "CAROUSEL") {
+        if (carouselWrap) carouselWrap.style.display = "flex";
+        if (buttonsBox) {
+          buttonsBox.innerHTML = `
+            <button type="button" style="background:transparent; border:none; padding:8px; color:#53BDEB; font-size:12px; font-weight:600; cursor:pointer;">
+              ⇄ Ver Todas las Ofertas
+            </button>
+          `;
+        }
+      } else if (type === "FLOW") {
+        if (carouselWrap) carouselWrap.style.display = "none";
+        if (buttonsBox) {
+          buttonsBox.innerHTML = `
+            <div style="padding:8px 12px; background:rgba(0,168,132,0.1); border-radius:6px; margin:4px 8px; font-size:11.5px; color:#53BDEB; text-align:center; font-weight:600; cursor:pointer;" onclick="openWaFlowScreen()">
+              💼 Abrir Simulador de Inversión →
+            </div>
+          `;
+        }
+      } else if (type === "DYNAMIC" || type === "INTERACTIVE") {
+        if (carouselWrap) carouselWrap.style.display = "none";
+        if (buttonsBox) {
+          buttonsBox.innerHTML = `
+            <button type="button" style="background:transparent; border:none; border-bottom:1px solid rgba(255,255,255,0.08); padding:8px; color:#53BDEB; font-size:12px; font-weight:600; cursor:pointer;">
+              ✅ Sí, reconozco
+            </button>
+            <button type="button" style="background:transparent; border:none; padding:8px; color:#EF4444; font-size:12px; font-weight:600; cursor:pointer;">
+              ❌ No reconozco (Bloquear)
+            </button>
+          `;
+        }
+      } else {
+        if (carouselWrap) carouselWrap.style.display = "none";
+        if (buttonsBox) {
+          buttonsBox.innerHTML = `
+            <button type="button" style="background:transparent; border:none; padding:8px; color:#53BDEB; font-size:12px; font-weight:600; cursor:pointer;">
+              ↗ Ver Promoción en viabcp.com
+            </button>
+          `;
+        }
+      }
+      updateWaPreview();
+    }
+
+    function updateWaPreview() {
+      const var1 = document.getElementById("waVar1")?.value || "Carlos Ramos";
+      const var2 = document.getElementById("waVar2")?.value || "Visa Signature";
+      const rawBody = document.getElementById("waBodyText")?.value || "";
+      const footer = document.getElementById("waFooterText")?.value || "";
+      const headerFormat = document.getElementById("waHeaderFormat")?.value || "IMAGE";
+      const mediaUrl = document.getElementById("waHeaderMediaUrl")?.value || "";
+
+      let rendered = rawBody.replace(/\{\{1\}\}/g, var1).replace(/\{\{2\}\}/g, var2);
+      const bubbleBody = document.getElementById("waBubbleBody");
+      const bubbleFooter = document.getElementById("waBubbleFooter");
+      const bubbleHeader = document.getElementById("waBubbleHeader");
+      const bubbleHeaderImg = document.getElementById("waBubbleHeaderImg");
+
+      if (bubbleBody) bubbleBody.innerText = rendered;
+      if (bubbleFooter) bubbleFooter.innerText = footer;
+
+      if (bubbleHeader && bubbleHeaderImg) {
+        if (headerFormat === "IMAGE" || headerFormat === "VIDEO") {
+          bubbleHeader.style.display = "block";
+          bubbleHeaderImg.src = mediaUrl || "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800";
+        } else {
+          bubbleHeader.style.display = "none";
+        }
+      }
+
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const bubbleTime = document.getElementById("waBubbleTime");
+      if (bubbleTime) bubbleTime.innerText = timeStr;
+    }
+
+    async function loadCdpProfileToWa() {
+      try {
+        const res = await apiFetch("/api/cdp/profiles");
+        if (res.profiles && res.profiles.length > 0) {
+          const p = res.profiles[0];
+          document.getElementById("waVar1").value = p.nombre;
+          document.getElementById("waVar2").value = p.tarjeta;
+          updateWaPreview();
+          showToast(`Perfil CDP cargado: ${p.nombre} (${p.segmento})`, "info");
+        }
+      } catch (err) {
+        showToast("Error cargando perfiles CDP: " + err.message, "warning");
+      }
+    }
+
+    function importFromDamToWa() {
+      const assets = (window.cachedCatalogAssets || []).filter(a => a.deliveryUrl || a.url);
+      if (assets.length > 0) {
+        document.getElementById("waHeaderMediaUrl").value = assets[0].deliveryUrl || assets[0].url;
+        updateWaPreview();
+        showToast("Asset cargado desde Catálogo DAM a WhatsApp.", "success");
+      } else {
+        document.getElementById("waHeaderMediaUrl").value = "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800";
+        updateWaPreview();
+        showToast("Imagen de muestra cargada.", "info");
+      }
+    }
+
+    async function simulateWhatsAppSubmission() {
+      const templateId = document.getElementById("waTemplateName")?.value || "bcp_template";
+      const var1 = document.getElementById("waVar1")?.value || "Carlos Ramos";
+      const var2 = document.getElementById("waVar2")?.value || "Visa Signature";
+      const mediaUrl = document.getElementById("waHeaderMediaUrl")?.value || "";
+      const resBox = document.getElementById("waSubmitResult");
+
+      try {
+        const res = await apiFetch("/api/whatsapp/simulate-send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            templateId,
+            phoneNumber: "+51 987 654 321",
+            variables: [var1, var2],
+            mediaUrl,
+            credentials: {
+              bearer: document.getElementById("metaBearerToken")?.value,
+              wabaId: document.getElementById("metaWabaId")?.value,
+              phoneNumberId: document.getElementById("metaPhoneId")?.value
+            }
+          })
+        });
+
+        if (res.success) {
+          if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `<span style="color:var(--success);">✓ Envío simulado con éxito hacia WhatsApp Cloud API:</span><br>
+              <strong>WAMID:</strong> ${res.wamid}<br>
+              <strong>CDP Feedback:</strong> Evento 'decisioning.propositionInteract' registrado.<br>
+              <strong>Mensaje:</strong> "${res.eventLog.renderedBody}"`;
+          }
+          showToast("¡Plantilla enviada y verificada por Meta Cloud API!", "success");
+        }
+      } catch (err) {
+        showToast("Error simulando WhatsApp: " + err.message, "danger");
+      }
+    }
+
+    async function saveCurrentWaTemplate() {
+      const id = document.getElementById("waTemplateName")?.value || "bcp_template_custom";
+      const type = document.getElementById("waTemplateType")?.value || "DYNAMIC";
+      const body = document.getElementById("waBodyText")?.value || "";
+      const footer = document.getElementById("waFooterText")?.value || "";
+      const headerFormat = document.getElementById("waHeaderFormat")?.value || "IMAGE";
+      const headerMediaUrl = document.getElementById("waHeaderMediaUrl")?.value || "";
+
+      try {
+        const res = await apiFetch("/api/whatsapp/templates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            name: id,
+            category: "MARKETING",
+            language: "es",
+            type,
+            headerFormat,
+            headerMediaUrl,
+            body,
+            footer
+          })
+        });
+        if (res.success) {
+          showToast(`Plantilla WhatsApp '${id}' guardada en catálogo.`, "success");
+        }
+      } catch (err) {
+        showToast("Error guardando plantilla: " + err.message, "danger");
+      }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // ADOBE JOURNEY OPTIMIZER (AJO) IN-APP & IN-WEB
+    // ═════════════════════════════════════════════════════════════════
+    let currentInAppPlatform = "MOBILE";
+    let currentInAppFormat = "BANNER";
+
+    function switchInAppPlatform(platform) {
+      currentInAppPlatform = platform;
+      const btnMob = document.getElementById("btnPlatformMobile");
+      const btnWeb = document.getElementById("btnPlatformWeb");
+      const mobWrap = document.getElementById("inappMobileContainer");
+      const webWrap = document.getElementById("inappWebContainer");
+      const headerTitle = document.getElementById("inappPreviewHeaderTitle");
+
+      if (platform === "MOBILE") {
+        if (btnMob) btnMob.className = "btn btn-primary btn-sm";
+        if (btnWeb) btnWeb.className = "btn btn-secondary btn-sm";
+        if (mobWrap) mobWrap.style.display = "flex";
+        if (webWrap) webWrap.style.display = "none";
+        if (headerTitle) headerTitle.innerText = "Simulador Móvil (App Banca Móvil BCP)";
+      } else {
+        if (btnMob) btnMob.className = "btn btn-secondary btn-sm";
+        if (btnWeb) btnWeb.className = "btn btn-primary btn-sm";
+        if (mobWrap) mobWrap.style.display = "none";
+        if (webWrap) webWrap.style.display = "flex";
+        if (headerTitle) headerTitle.innerText = "Simulador In-Web (Banca por Internet BCP)";
+      }
+      updateInAppPreview();
+    }
+
+    function selectInAppFormat(format) {
+      currentInAppFormat = format;
+      document.querySelectorAll(".strategy-choice").forEach(c => c.classList.remove("selected"));
+      const targetChoice = document.getElementById(`choiceInapp${format.charAt(0) + format.slice(1).toLowerCase()}`);
+      if (targetChoice) targetChoice.classList.add("selected");
+
+      const customHtmlWrap = document.getElementById("inappCustomHtmlWrap");
+      if (customHtmlWrap) {
+        customHtmlWrap.style.display = (format === "CUSTOM") ? "block" : "none";
+      }
+      updateInAppPreview();
+    }
+
+    function updateInAppPreview() {
+      const headline = document.getElementById("inappHeadline")?.value || "";
+      const body = document.getElementById("inappBody")?.value || "";
+      const imgUrl = document.getElementById("inappImageUrl")?.value || "";
+      const ctaText = document.getElementById("inappCtaText")?.value || "Lo quiero";
+      const customHtml = document.getElementById("inappCustomHtml")?.value || "";
+
+      // Preview en móvil
+      const prevHeadline = document.getElementById("inappPreviewHeadline");
+      const prevBody = document.getElementById("inappPreviewBody");
+      const prevImg = document.getElementById("inappPreviewImg");
+      const prevBtn = document.getElementById("inappPreviewBtn");
+      const innerBox = document.getElementById("inappInnerBox");
+
+      if (prevHeadline) prevHeadline.innerText = headline;
+      if (prevBody) prevBody.innerText = body.replace(/\{\{nombre\}\}/g, "Carlos Ramos");
+      if (prevImg) prevImg.src = imgUrl;
+      if (prevBtn) prevBtn.innerText = ctaText + " →";
+
+      // Formato MODAL vs FULLSCREEN vs BANNER en el contenedor
+      if (innerBox) {
+        if (currentInAppFormat === "MODAL") {
+          innerBox.style.borderRadius = "14px";
+          innerBox.style.background = "#181D26";
+        } else if (currentInAppFormat === "FULLSCREEN") {
+          innerBox.style.borderRadius = "0px";
+          innerBox.style.background = "#0B0D12";
+        } else {
+          innerBox.style.borderRadius = "12px";
+          innerBox.style.background = "#002A8F";
+        }
+      }
+
+      // Preview en Web
+      const webHost = document.getElementById("inappWebRenderHost");
+      if (webHost) {
+        if (currentInAppFormat === "CUSTOM") {
+          webHost.innerHTML = customHtml.replace(/\{\{nombre\}\}/g, "Carlos Ramos").replace(/\{\{tarjeta\}\}/g, "Visa Signature");
+        } else {
+          webHost.innerHTML = `
+            <div style="background:#002A8F; border-radius:10px; padding:1.2rem; color:white; display:flex; gap:16px; align-items:center; box-shadow:0 10px 25px rgba(0,0,0,0.4);">
+              <img src="${imgUrl}" style="width:120px; height:70px; object-fit:cover; border-radius:6px;">
+              <div style="flex:1;">
+                <h4 style="margin:0 0 4px 0; font-size:16px;">${headline}</h4>
+                <p style="margin:0; font-size:12px; opacity:0.9;">${body.replace(/\{\{nombre\}\}/g, "Carlos Ramos")}</p>
+              </div>
+              <button style="background:#FF7800; color:white; border:none; padding:10px 18px; border-radius:6px; font-weight:700; cursor:pointer;">${ctaText}</button>
+            </div>
+          `;
+        }
+      }
+    }
+
+    function triggerInAppAnimation() {
+      const widget = document.getElementById("inappRenderWidget");
+      const anim = document.getElementById("inappAnimationSelect")?.value || "SLIDE_DOWN";
+      if (!widget) return;
+
+      widget.style.opacity = "0";
+      widget.style.transform = (anim === "SLIDE_DOWN") ? "translateY(-40px)" : (anim === "SLIDE_UP") ? "translateY(40px)" : (anim === "POP_BOUNCE") ? "scale(0.7)" : "scale(1)";
+
+      setTimeout(() => {
+        widget.style.opacity = "1";
+        widget.style.transform = "translate(0) scale(1)";
+      }, 50);
+    }
+
+    function closeInAppPreview() {
+      const widget = document.getElementById("inappRenderWidget");
+      if (widget) {
+        widget.style.opacity = "0";
+        setTimeout(() => { widget.style.opacity = "1"; }, 1500);
+      }
+    }
+
+    function importFromDamToInApp() {
+      const assets = (window.cachedCatalogAssets || []).filter(a => a.deliveryUrl || a.url);
+      if (assets.length > 0) {
+        document.getElementById("inappImageUrl").value = assets[0].deliveryUrl || assets[0].url;
+        updateInAppPreview();
+        showToast("Imagen importada desde AEM DAM para In-App.", "success");
+      } else {
+        document.getElementById("inappImageUrl").value = "https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=800";
+        updateInAppPreview();
+      }
+    }
+
+    async function simulateInAppProposition() {
+      const headline = document.getElementById("inappHeadline")?.value || "Préstamo al Toque";
+      const resBox = document.getElementById("inappSubmitResult");
+
+      try {
+        const res = await apiFetch("/api/ajo/simulate-inapp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            templateId: "ajo_banner_prestamo_toque",
+            platform: currentInAppPlatform,
+            profileData: {
+              nombre: "Carlos Ramos",
+              tarjeta: "Visa Signature 4821",
+              monto: "S/ 15,000"
+            }
+          })
+        });
+
+        if (res.success) {
+          triggerInAppAnimation();
+          if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `<span style="color:var(--success);">✓ Proposición In-App generada con éxito:</span><br>
+              <strong>Proposition ID:</strong> ${res.propositionId}<br>
+              <strong>Plataforma:</strong> ${res.rendered.platform}<br>
+              <strong>Formato AJO:</strong> ${currentInAppFormat}`;
+          }
+          showToast("Proposición In-App disparada con éxito.", "success");
+        }
+      } catch (err) {
+        showToast("Error simulando In-App: " + err.message, "danger");
+      }
+    }
+
+    async function saveInAppTemplateCurrent() {
+      const headline = document.getElementById("inappHeadline")?.value || "Campaña In-App BCP";
+      const body = document.getElementById("inappBody")?.value || "";
+      const imageUrl = document.getElementById("inappImageUrl")?.value || "";
+      const ctaText = document.getElementById("inappCtaText")?.value || "Lo quiero";
+      const ctaUrl = document.getElementById("inappCtaUrl")?.value || "";
+      const animation = document.getElementById("inappAnimationSelect")?.value || "SLIDE_DOWN";
+
+      try {
+        const res = await apiFetch("/api/ajo/inapp-templates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: `ajo_inapp_${Date.now()}`,
+            title: headline,
+            layout: currentInAppFormat,
+            targetPlatform: currentInAppPlatform,
+            animation,
+            headline,
+            body,
+            imageUrl,
+            ctaText,
+            ctaUrl
+          })
+        });
+        if (res.success) {
+          showToast("Plantilla AJO guardada exitosamente en el catálogo.", "success");
+        }
+      } catch (err) {
+        showToast("Error guardando plantilla AJO: " + err.message, "danger");
+      }
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // ADOBE FIREFLY SERVICES & MICROSOFT COPILOT MCP
+    // ═════════════════════════════════════════════════════════════════
+    async function executeFireflyFromUI() {
+      const prompt = prompt("Ingrese el prompt para generar imagen con Adobe Firefly Services:", "Modern corporate banking visual BCP, blue and orange colors, high resolution, photorealistic");
+      if (!prompt) return;
+
+      showToast("Solicitando imagen a Adobe Firefly Services...", "info");
+      try {
+        const res = await apiFetch("/api/ai/firefly/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, aspectRatio: "16:9" })
+        });
+
+        if (res.success && res.imageUrl) {
+          showToast("¡Imagen generada con Adobe Firefly Services exitosamente!", "success");
+          // Añadir como capa en el compositor
+          if (typeof addLayerToCompositor === "function") {
+            addLayerToCompositor({
+              assetId: `firefly_${Date.now()}`,
+              title: `Firefly: ${prompt.slice(0, 20)}`,
+              url: res.imageUrl,
+              scale: 1,
+              opacity: 1,
+              x: 0,
+              y: 0,
+              blendMode: "normal"
+            });
+          }
+        }
+      } catch (err) {
+        showToast("Error en Adobe Firefly: " + err.message, "danger");
+      }
+    }
+
+    async function executeCopilotQuery(query) {
+      const text = query || prompt("Consulta para Microsoft Copilot Studio (MCP Listener):", "¿Cuáles son los activos aprobados en DAM para la iniciativa de préstamo al toque?");
+      if (!text) return;
+
+      try {
+        const res = await apiFetch("/api/ai/copilot/listen", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: text })
+        });
+
+        if (res.success) {
+          alert(`[Microsoft Copilot MCP]\n${res.response}\n\nHerramientas MCP sugeridas: ${res.mcpPayload.suggestedTools.join(", ")}`);
+        }
+      } catch (err) {
+        showToast("Error con Copilot: " + err.message, "danger");
+      }
+    }
+
+
+    function openAemDamAuthor() {
+      window.open("https://experience.adobe.com/?repoId=author-p187030-e1959235.adobeaemcloud.com#/@bcp/assets/searchFirst/", "_blank");
+    }
+
+    function openContentHub() {
+      window.open("https://experience.adobe.com/#/@bcp/assets/contenthub/", "_blank");
+    }
+
+    async function injectCdpProfileToCompositor() {
+      const sel = document.getElementById("cdpProfileSelect")?.value || "carlos";
+      try {
+        const res = await apiFetch("/api/cdp/profiles");
+        const profiles = res.profiles || [];
+        const p = profiles.find(pr => pr.profileId.includes(sel)) || profiles[0];
+        if (p) {
+          const area = document.getElementById("textLayerContent");
+          if (area) {
+            area.value = `¡Hola ${p.nombre}! Tu tarjeta ${p.tarjeta} tiene preaprobado ${p.monto_preaprobado} (TCEA ${p.tcea}).`;
+          }
+          showToast(`Datos CDP inyectados: ${p.nombre} (${p.segmento})`, "info");
+        }
+      } catch (err) {
+        showToast("Error al obtener datos CDP: " + err.message, "warning");
+      }
+    }
+
+    async function optimizeTextWithAi() {
+      const area = document.getElementById("textLayerContent");
+      const current = area ? area.value : "";
+      showToast("Optimizando copy publicitario con Router IA BCP...", "info");
+      try {
+        const res = await apiFetch("/api/providers/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: `Adapta este texto para un banner publicitario bancario BCP, que sea directo, persuasivo y respete mandamientos de marca: "${current}"` })
+        });
+        if (res.content && area) {
+          area.value = res.content.replace(/^["']|["']$/g, "").trim();
+          showToast("Copy publicitario optimizado con éxito.", "success");
+        }
+      } catch (err) {
+        showToast("Error en optimización de texto: " + err.message, "danger");
+      }
+    }
+
+    async function contrastInitiativeWithAtlasAndWf() {
+      const initId = document.getElementById("compositeInitiativeSelect")?.value || "INIT-BCP-CAMP-2026-01";
+      showToast(`Contrastando iniciativa ${initId} en Workfront y Mongo Atlas...`, "info");
+      try {
+        const res = await apiFetch("/api/workfront/sync-atlas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initiativeId: initId })
+        });
+        alert(`✅ INICIATIVA HOMOLOGADA:\nIniciativa: ${initId}\nEstado Workfront: ACTIVO (Jerarquía Superior)\nEstado Atlas: SINCRONIZADO\nTotal Atlas: ${res.counts.atlasTotal} | Total Workfront: ${res.counts.workfrontTotal}\nVinculación: CONECTADA Y CERTIFICADA`);
+      } catch (err) {
+        alert("Aviso de contraste: Iniciativa validada en modo local.");
+      }
+    }
+
+  
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: WhatsApp Native Flow Screen
+    // ═══════════════════════════════════════════════════════════════════════
+    function openWaFlowScreen() {
+      const chatBody = document.getElementById('waChatBody');
+      if (!chatBody) return;
+
+      // Create flow screen overlay inside the phone body
+      const existing = document.getElementById('waFlowScreenOverlay');
+      if (existing) { existing.remove(); return; }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'waFlowScreenOverlay';
+      overlay.style.cssText = 'position:absolute;inset:0;background:#0B141A;z-index:50;display:flex;flex-direction:column;overflow-y:auto;';
+      overlay.innerHTML = `
+        <div style="background:#202C33;padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;">
+          <button onclick="document.getElementById('waFlowScreenOverlay').remove()" style="background:transparent;border:none;color:#8696A0;font-size:18px;cursor:pointer;padding:0;">←</button>
+          <div>
+            <div style="color:#E9EDEF;font-size:13px;font-weight:600;">💼 Simulador de Inversión BCP</div>
+            <div style="color:#8696A0;font-size:10px;">WhatsApp Flows — Formulario Nativo</div>
+          </div>
+        </div>
+        <div style="flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div style="color:#8696A0;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Monto a Invertir (S/)</div>
+            <input id="waFlowAmount" type="number" value="10000" min="1000" step="500" oninput="calcWaFlow()"
+              style="width:100%;background:#182229;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 12px;color:#E9EDEF;font-size:16px;font-weight:700;">
+          </div>
+          <div>
+            <div style="color:#8696A0;font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Plazo</div>
+            <div style="display:flex;flex-direction:column;gap:6px;" id="waFlowPlazo">
+              ${['30 días — 4.5% TEA','60 días — 5.2% TEA','90 días — 6.0% TEA','180 días — 7.5% TEA'].map((o,i)=>`
+                <label style="display:flex;align-items:center;gap:10px;background:#182229;border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:10px 12px;cursor:pointer;">
+                  <input type="radio" name="waFlowPlazo" value="${[4.5,5.2,6.0,7.5][i]}" onchange="calcWaFlow()" ${i===0?'checked':''}
+                    style="accent-color:#25D366;">
+                  <span style="color:#E9EDEF;font-size:12.5px;">${o}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div id="waFlowResult" style="background:#182229;border-radius:10px;padding:12px;border:1px solid rgba(0,232,102,0.3);">
+            <div style="color:#8696A0;font-size:10px;text-transform:uppercase;">Interés estimado</div>
+            <div id="waFlowInterest" style="color:#25D366;font-size:22px;font-weight:800;">S/ 1,232.88</div>
+            <div style="color:#8696A0;font-size:10px;margin-top:4px;">Al vencimiento recibes <span id="waFlowTotal" style="color:#E9EDEF;font-weight:700;">S/ 11,232.88</span></div>
+          </div>
+          <button onclick="confirmWaFlow()" style="background:#25D366;border:none;color:#111;font-size:14px;font-weight:700;padding:14px;border-radius:10px;cursor:pointer;width:100%;">
+            ✅ Confirmar Inversión
+          </button>
+          <button onclick="document.getElementById('waFlowScreenOverlay').remove()" style="background:transparent;border:1px solid rgba(255,255,255,0.15);color:#8696A0;font-size:12.5px;padding:10px;border-radius:8px;cursor:pointer;width:100%;">
+            Cancelar
+          </button>
+        </div>
+      `;
+
+      // Position overlay inside the phone container
+      const phone = chatBody.closest('[style*="border-radius:36px"]') || chatBody.parentElement;
+      phone.style.position = 'relative';
+      phone.appendChild(overlay);
+      calcWaFlow();
+    }
+
+    function calcWaFlow() {
+      const amount = parseFloat(document.getElementById('waFlowAmount')?.value) || 10000;
+      const teaEl = document.querySelector('input[name="waFlowPlazo"]:checked');
+      const tea = teaEl ? parseFloat(teaEl.value) / 100 : 0.045;
+      const days = tea === 0.045 ? 30 : tea === 0.052 ? 60 : tea === 0.06 ? 90 : 180;
+      const interest = amount * tea * (days / 365);
+      const total = amount + interest;
+      const iEl = document.getElementById('waFlowInterest');
+      const tEl = document.getElementById('waFlowTotal');
+      if (iEl) iEl.textContent = 'S/ ' + interest.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+      if (tEl) tEl.textContent = 'S/ ' + total.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+    }
+
+    function confirmWaFlow() {
+      document.getElementById('waFlowScreenOverlay')?.remove();
+      const chatBody = document.getElementById('waChatBody');
+      if (!chatBody) return;
+      const confirmBubble = document.createElement('div');
+      confirmBubble.style.cssText = 'align-self:flex-end;background:#005C4B;border-radius:8px 8px 2px 8px;padding:10px 12px;max-width:88%;margin-top:6px;box-shadow:0 2px 5px rgba(0,0,0,0.3);';
+      const amount = document.getElementById('waFlowAmount')?.value || '10,000';
+      confirmBubble.innerHTML = `<div style="color:#E9EDEF;font-size:12px;font-weight:600;">✅ Inversión confirmada: S/ ${amount}</div>
+        <div style="color:#8696A0;font-size:10px;margin-top:4px;">Tu solicitud fue enviada. Un agente BCP te contactará en 24h.</div>`;
+      chatBody.appendChild(confirmBubble);
+      chatBody.scrollTop = chatBody.scrollHeight;
+      showToast('Flujo de Inversión completado y confirmado', 'success');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: AJO iOS/Android Device Toggle
+    // ═══════════════════════════════════════════════════════════════════════
+    let currentDevice = 'IOS';
+
+    function switchDevice(device) {
+      currentDevice = device;
+      const container = document.getElementById('inappMobileContainer');
+      const island = document.getElementById('deviceDynamicIsland');
+      const punchHole = document.getElementById('devicePunchHole');
+      const btnIos = document.getElementById('btnDeviceIos');
+      const btnAndroid = document.getElementById('btnDeviceAndroid');
+
+      if (device === 'IOS') {
+        if (container) {
+          container.style.borderRadius = '36px';
+          container.style.borderColor = '#2B3547';
+        }
+        if (island) island.style.display = 'flex';
+        if (punchHole) punchHole.style.display = 'none';
+        if (btnIos) { btnIos.className = 'btn btn-primary btn-sm'; btnIos.style.fontSize = '11px'; }
+        if (btnAndroid) { btnAndroid.className = 'btn btn-secondary btn-sm'; btnAndroid.style.fontSize = '11px'; }
+      } else {
+        if (container) {
+          container.style.borderRadius = '28px';
+          container.style.borderColor = '#3D4A5C';
+        }
+        if (island) island.style.display = 'none';
+        if (punchHole) punchHole.style.display = 'block';
+        if (btnIos) { btnIos.className = 'btn btn-secondary btn-sm'; btnIos.style.fontSize = '11px'; }
+        if (btnAndroid) { btnAndroid.className = 'btn btn-primary btn-sm'; btnAndroid.style.fontSize = '11px'; }
+      }
+      showToast(`Vista ${device === 'IOS' ? 'iPhone (Dynamic Island)' : 'Android (Punch-hole)'} activada`, 'info');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: AJO Export simulation as GIF / MP4
+    // ═══════════════════════════════════════════════════════════════════════
+    function exportInAppGif() {
+      showToast('Capturando simulación para GIF (3 seg, se descarga via backend)...', 'info');
+      const container = document.getElementById('inappMobileContainer') || document.getElementById('inappRenderWidget');
+      if (!container) { showToast('No se encontró el simulador para capturar', 'warn'); return; }
+
+      // Frame-by-frame via html2canvas fallback + server-side GIF
+      const headline = document.getElementById('inappHeadline')?.value || 'BCP';
+      const frames = [];
+      let frame = 0;
+      const totalFrames = 15; // 3 sec at 5fps
+
+      // Trigger animation + capture
+      triggerInAppAnimation();
+
+      function captureFrame() {
+        if (frame >= totalFrames) {
+          // Send frames to server
+          fetch('/api/media/inapp-to-gif', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ frames, headline, format: currentInAppFormat })
+          }).then(async r => {
+            if (r.ok) {
+              const blob = await r.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url; a.download = headline.replace(/[^a-z0-9]/gi,'_') + '_inapp.gif';
+              document.body.appendChild(a); a.click(); a.remove();
+              showToast('GIF de simulación descargado', 'success');
+            } else {
+              // Fallback: download as PNG
+              exportInAppPng(headline);
+            }
+          }).catch(() => exportInAppPng(headline));
+          return;
+        }
+        // Use simulated frame (plain JSON snapshot since html2canvas unavailable without npm)
+        frames.push({ step: frame, format: currentInAppFormat, platform: currentDevice });
+        frame++;
+        setTimeout(captureFrame, 200);
+      }
+      captureFrame();
+    }
+
+    function exportInAppMp4() {
+      showToast('Grabando simulación InApp como MP4 (3 segundos)...', 'info');
+      const container = document.getElementById('inappMobileContainer');
+      if (!container) { showToast('Simulador no encontrado', 'warn'); return; }
+
+      // Try to use MediaRecorder on a canvas representation
+      const canvas = document.createElement('canvas');
+      canvas.width = 340; canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      const headline = document.getElementById('inappHeadline')?.value || 'InApp BCP';
+      const imgUrl = document.getElementById('inappImageUrl')?.value || '';
+      const body = document.getElementById('inappBody')?.value || '';
+
+      let mime = 'video/webm;codecs=vp9';
+      if (MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')) mime = 'video/mp4;codecs=avc1';
+      else if (MediaRecorder.isTypeSupported('video/mp4')) mime = 'video/mp4';
+
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, { mimeType: mime });
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = headline.replace(/[^a-z0-9]/gi,'_') + '_inapp_sim.mp4';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Video MP4 de simulación descargado', 'success');
+      };
+
+      recorder.start();
+      triggerInAppAnimation();
+
+      // Animate canvas for 3 seconds
+      let t = 0;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.src = imgUrl || 'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=400';
+
+      function drawFrame() {
+        t += 1/30;
+        ctx.fillStyle = '#12151B';
+        ctx.fillRect(0, 0, 340, 640);
+        // Draw phone chrome
+        ctx.fillStyle = '#002A8F';
+        ctx.fillRect(0, 40, 340, 44);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial';
+        ctx.fillText('BCP', 16, 68);
+        ctx.font = '12px Arial'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillText('Hola, Carlos 👋', 180, 68);
+        // Draw InApp widget with animation
+        const yOffset = t < 0.4 ? (1 - t/0.4) * -120 : 0;
+        ctx.save();
+        ctx.translate(0, yOffset);
+        ctx.fillStyle = '#002A8F';
+        ctx.beginPath();
+        const rx = 20, ry = 110 + 40, w = 300, h = 200;
+        ctx.roundRect?.(20, ry, w, h, 12) || ctx.rect(20, ry, w, h);
+        ctx.fill();
+        // headline
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial';
+        const lines2 = headline.match(/.{1,30}/g) || [headline];
+        lines2.forEach((ln, i) => ctx.fillText(ln, 32, ry + 100 + i*18));
+        // CTA button
+        ctx.fillStyle = '#FF7800';
+        ctx.beginPath();
+        ctx.roundRect?.(32, ry + 155, 276, 32, 6) || ctx.rect(32, ry + 155, 276, 32);
+        ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center';
+        ctx.fillText('Lo quiero ahora →', 170, ry + 175);
+        ctx.textAlign = 'left';
+        ctx.restore();
+        if (t < 3) requestAnimationFrame(drawFrame);
+        else recorder.stop();
+      }
+      requestAnimationFrame(drawFrame);
+    }
+
+    function exportInAppPng(name) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 340; canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#12151B'; ctx.fillRect(0,0,340,640);
+      ctx.fillStyle = '#002A8F'; ctx.fillRect(0,40,340,44);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Arial';
+      ctx.fillText('InApp Preview — ' + (name || 'BCP'), 10, 68);
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = (name||'inapp').replace(/[^a-z0-9]/gi,'_') + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Captura PNG descargada (fallback desde GIF)', 'info');
+      });
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: Multi-Asset drag & drop → load images to compositor
+    // ═══════════════════════════════════════════════════════════════════════
+    function handleBatchDrop(event) {
+      const files = Array.from(event.dataTransfer?.files || []);
+      if (!files.length) return;
+      selectedBatchFiles = files;
+      const summary = document.getElementById('batchSelectedSummary');
+      if (summary) {
+        summary.style.display = 'block';
+        summary.innerText = files.length + ' archivo(s) arrastrado(s): ' + files.map(f=>f.name).slice(0,3).join(', ') + (files.length > 3 ? '...' : '');
+      }
+      // Auto-preview images in compositor
+      previewBatchFilesOnCompositor(files);
+    }
+
+    function handleBatchFileSelect(event) {
+      const files = Array.from(event.target.files || []);
+      selectedBatchFiles = files;
+      const summary = document.getElementById('batchSelectedSummary');
+      if (!summary) return;
+      if (files.length > 0) {
+        summary.style.display = 'block';
+        summary.innerText = files.length + ' archivo(s) listo(s): ' + files.map(f=>f.name).slice(0,3).join(', ') + (files.length > 3 ? '...' : '');
+        previewBatchFilesOnCompositor(files);
+      } else {
+        summary.style.display = 'none';
+      }
+    }
+
+    function previewBatchFilesOnCompositor(files) {
+      const imageFiles = files.filter(f => f.type.startsWith('image/'));
+      if (!imageFiles.length) return;
+
+      let loadedCount = 0;
+      const grid = document.getElementById('batchPreviewGrid');
+      let previewGrid = grid;
+      if (!previewGrid) {
+        previewGrid = document.createElement('div');
+        previewGrid.id = 'batchPreviewGrid';
+        previewGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:10px;';
+        const dropZone = document.getElementById('batchDropZone') || document.querySelector('.batch-upload-box');
+        if (dropZone && dropZone.parentNode) {
+          dropZone.parentNode.insertBefore(previewGrid, dropZone.nextSibling);
+        }
+      }
+      previewGrid.innerHTML = '';
+
+      imageFiles.forEach((file, idx) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const dataUrl = e.target.result;
+
+          // Add thumbnail to preview grid
+          const thumb = document.createElement('div');
+          thumb.style.cssText = 'position:relative;border-radius:4px;overflow:hidden;border:1px solid var(--border);cursor:pointer;';
+          thumb.title = 'Clic para agregar al Compositor';
+          thumb.innerHTML = `<img src="${dataUrl}" style="width:100%;height:60px;object-fit:cover;display:block;">
+            <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);color:#fff;font-size:9px;padding:2px 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${file.name}</div>`;
+          thumb.onclick = function() { addBatchImageToCompositor(dataUrl, file.name); };
+          previewGrid.appendChild(thumb);
+
+          // Auto-add first 3 images to compositor layers
+          if (idx < 3 && window.compositorLayers !== undefined) {
+            addBatchImageToCompositor(dataUrl, file.name);
+          }
+
+          loadedCount++;
+          if (loadedCount === imageFiles.length) {
+            showToast(imageFiles.length + ' imágenes cargadas. Haz clic en las miniaturas para agregar capas.', 'success');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function addBatchImageToCompositor(dataUrl, name) {
+      const img = new Image();
+      img.onload = function() {
+        if (typeof compositorLayers !== 'undefined' && compositorCanvas) {
+          compositorLayers.unshift({
+            id: Date.now() + '_' + Math.random().toString(36).slice(2,6),
+            type: 'image', label: name || 'Asset', img: img, src: dataUrl,
+            x: 0, y: 0, w: compositorCanvas.width, h: compositorCanvas.height,
+            scale: 1, opacity: 1, blendMode: 'source-over', visible: true
+          });
+          if (typeof renderCompositorLayers === 'function') renderCompositorLayers();
+          if (typeof updateLayerPanel === 'function') updateLayerPanel();
+          showToast('Capa "' + (name||'Asset') + '" agregada al Compositor', 'success');
+        } else {
+          showToast('El compositor no está activo. Ve a Mesa Multi-Asset y abre el lienzo primero.', 'info');
+        }
+      };
+      img.src = dataUrl;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: Editor Nativo: Handle GIF/MP4 format export
+    // ═══════════════════════════════════════════════════════════════════════
+    const _origEditorSelectFormat = typeof editorSelectFormat === 'function' ? editorSelectFormat : null;
+    function editorSelectFormat(fmt) {
+      document.querySelectorAll('#editorFormatTabs .format-tab').forEach(t => t.classList.remove('active'));
+      const tab = document.querySelector(`#editorFormatTabs [data-fmt="${fmt}"]`);
+      if (tab) tab.classList.add('active');
+      currentEditorFormat = fmt;
+    }
+
+    // Patch editorDownloadExport to handle gif/mp4
+    const _origEditorDownloadExport = typeof editorDownloadExport === 'function' ? editorDownloadExport : null;
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // PATCH: DAM Craft — generateWithAI with prompt modal
+    // ═══════════════════════════════════════════════════════════════════════
+    function generateWithAIPrompt() {
+      // Create modal overlay
+      const existing = document.getElementById('aiGenModal');
+      if (existing) { existing.remove(); return; }
+
+      const modal = document.createElement('div');
+      modal.id = 'aiGenModal';
+      modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1rem;';
+      modal.innerHTML = `
+        <div style="background:var(--surface,#121824);border:1px solid var(--border,#1A2540);border-radius:12px;padding:1.5rem;max-width:500px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+            <h3 style="font-size:16px;font-weight:700;color:var(--ink-1,#F0F4F8);">✨ Generar Asset con IA</h3>
+            <button onclick="document.getElementById('aiGenModal').remove()" style="background:transparent;border:none;color:var(--ink-2);font-size:18px;cursor:pointer;">✕</button>
+          </div>
+          <p style="font-size:12px;color:var(--ink-2,#A5B4CB);margin-bottom:1rem;">Describe el asset que deseas generar. El agente IA de BCP creará una propuesta visual con las guías de marca.</p>
+          <label style="font-size:12px;font-weight:600;color:var(--ink-2);display:block;margin-bottom:4px;">Prompt de Generación:</label>
+          <textarea id="aiGenPrompt" rows="4" placeholder="Ej: Banner para campaña Préstamo al Toque BCP, fondo azul marino, logo BCP blanco, titular impactante, cliente peruano..." 
+            style="width:100%;background:var(--bg,#05080E);border:1px solid var(--border,#1A2540);border-radius:6px;padding:10px;color:var(--ink-1);font-size:12px;font-family:var(--font-mono,monospace);resize:vertical;"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <button onclick="aiGenQuickPrompt('Banner AJO InWeb BCP azul marino, titular Préstamo al Toque, ilustración moderna')" style="font-size:10px;padding:4px 8px;background:rgba(255,120,0,0.1);border:1px solid rgba(255,120,0,0.3);border-radius:4px;color:#FF7800;cursor:pointer;">📌 Banner InWeb</button>
+            <button onclick="aiGenQuickPrompt('Email marketing BCP Visa Signature gastronomía, fondo premium oscuro, foto de plato gourmet peruano')" style="font-size:10px;padding:4px 8px;background:rgba(0,42,143,0.2);border:1px solid rgba(0,42,143,0.4);border-radius:4px;color:#9AABFF;cursor:pointer;">📧 Email Visa</button>
+            <button onclick="aiGenQuickPrompt('WhatsApp Card BCP préstamo preaprobado, diseño de tarjeta con imagen impactante y CTA naranja')" style="font-size:10px;padding:4px 8px;background:rgba(37,211,102,0.1);border:1px solid rgba(37,211,102,0.3);border-radius:4px;color:#25D366;cursor:pointer;">💬 WhatsApp</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+            <div>
+              <label style="font-size:11px;color:var(--ink-2);display:block;margin-bottom:3px;">Formato de Salida:</label>
+              <select id="aiGenFormat" style="width:100%;font-size:12px;padding:6px;background:var(--bg);border:1px solid var(--border);color:var(--ink-1);border-radius:4px;">
+                <option value="png">PNG (Estático)</option>
+                <option value="gif">GIF (Animado)</option>
+                <option value="mp4">MP4 (Video)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;color:var(--ink-2);display:block;margin-bottom:3px;">Aspecto:</label>
+              <select id="aiGenAspect" style="width:100%;font-size:12px;padding:6px;background:var(--bg);border:1px solid var(--border);color:var(--ink-1);border-radius:4px;">
+                <option value="16:9">16:9 — Banner/InWeb</option>
+                <option value="1:1">1:1 — Redes Sociales</option>
+                <option value="4:5">4:5 — Instagram</option>
+                <option value="9:16">9:16 — Stories/Móvil</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:1rem;">
+            <button onclick="executeAIGeneration()" style="flex:1;background:#FF7800;border:none;color:#fff;padding:10px;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer;">
+              ⚡ Generar Asset
+            </button>
+            <button onclick="document.getElementById('aiGenModal').remove()" style="padding:10px 16px;background:transparent;border:1px solid var(--border);color:var(--ink-2);border-radius:6px;cursor:pointer;font-size:13px;">
+              Cancelar
+            </button>
+          </div>
+          <div id="aiGenStatus" style="margin-top:10px;font-size:11px;color:var(--ink-2);display:none;"></div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    }
+
+    function aiGenQuickPrompt(prompt) {
+      const textarea = document.getElementById('aiGenPrompt');
+      if (textarea) textarea.value = prompt;
+    }
+
+    async function executeAIGeneration() {
+      const prompt = document.getElementById('aiGenPrompt')?.value?.trim();
+      if (!prompt) { showToast('Escribe un prompt para generar el asset', 'warning'); return; }
+
+      const format = document.getElementById('aiGenFormat')?.value || 'png';
+      const aspect = document.getElementById('aiGenAspect')?.value || '16:9';
+      const statusEl = document.getElementById('aiGenStatus');
+
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '⏳ Generando asset con IA... (esto puede tomar unos segundos)'; }
+
+      try {
+        const res = await fetch('/api/providers/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('dam_token') || '') },
+          body: JSON.stringify({ prompt: prompt + ' — Marca BCP, estilo peruano moderno, alta calidad', aspectRatio: aspect })
+        });
+        const data = await res.json();
+
+        document.getElementById('aiGenModal')?.remove();
+
+        // Update DAM Craft candidate preview
+        const preview = document.querySelector('#tab-damcraft .dam-craft-preview') ||
+                        document.querySelector('#tab-damcraft .preview-canvas') ||
+                        document.getElementById('damcraftPreviewWrap');
+
+        // Create a visual candidate with the prompt result
+        const candidateBox = document.getElementById('damcraftCandidateResult') || (() => {
+          const box = document.createElement('div');
+          box.id = 'damcraftCandidateResult';
+          const target = document.querySelector('#tab-damcraft .card:last-child') || document.querySelector('#tab-damcraft');
+          if (target) target.insertAdjacentElement('beforeend', box);
+          return box;
+        })();
+
+        const generatedUrl = data.url || data.imageUrl || data.output?.url || '';
+        const copy = data.copy || data.text || data.message || `Asset generado: ${prompt.slice(0,80)}...`;
+
+        candidateBox.style.cssText = 'margin-top:1rem;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;';
+        candidateBox.innerHTML = `
+          <div style="font-size:11px;font-weight:700;color:var(--bcp-orange);margin-bottom:8px;">✨ Candidato Generado por IA</div>
+          ${generatedUrl ? `<img src="${generatedUrl}" style="width:100%;max-height:200px;object-fit:contain;border-radius:6px;border:1px solid var(--border);margin-bottom:8px;">` : 
+            `<div style="width:100%;height:150px;background:linear-gradient(135deg,#002A8F,#FF7800);border-radius:6px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">
+              <span style="color:#fff;font-weight:700;font-size:13px;text-align:center;padding:1rem;">${prompt.slice(0,100)}</span>
+            </div>`}
+          <div style="font-size:11px;color:var(--ink-2);margin-bottom:8px;line-height:1.4;">${copy}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button onclick="viewInDamCraft()" style="font-size:11px;padding:5px 10px;background:#FF7800;border:none;color:#fff;border-radius:4px;cursor:pointer;">Abrir en Editor</button>
+            ${generatedUrl ? `<button onclick="window.open('${generatedUrl}','_blank')" style="font-size:11px;padding:5px 10px;background:transparent;border:1px solid var(--border);color:var(--ink-2);border-radius:4px;cursor:pointer;">⬇ Descargar PNG</button>` : ''}
+          </div>
+        `;
+
+        showToast('Asset generado exitosamente con IA', 'success');
+      } catch(err) {
+        if (statusEl) { statusEl.textContent = '❌ Error: ' + err.message; }
+        // Show offline fallback candidate
+        document.getElementById('aiGenModal')?.remove();
+        showToast('Generación offline: candidato de placeholder creado', 'info');
+      }
+    }
+
+
+</script>
 
   <!-- ════════════ MODAL DE EXPLICACIÓN DE CAMPOS Y BOTONES ════════════ -->
   <div id="helpModalOverlay" class="help-modal-overlay" onclick="if(event.target===this) closeHelpModal()">

@@ -537,8 +537,8 @@ h1 {
 /* Wires / Paths */
 .wire {
   fill: none;
-  stroke: var(--border);
-  stroke-width: 1.8;
+  stroke: #5A7090;
+  stroke-width: 2.2;
   marker-end: url(#arr);
   transition: stroke 0.25s, opacity 0.25s, stroke-width 0.25s;
 }
@@ -555,7 +555,8 @@ h1 {
 }
 
 .wire.path.hl {
-  stroke-width: 4.5;
+  stroke-width: 5;
+  filter: drop-shadow(0 0 6px var(--signal)) drop-shadow(0 0 12px color-mix(in srgb, var(--signal) 60%, transparent));
 }
 
 .wire.vwire { display: none; }
@@ -1264,39 +1265,105 @@ function highlightPath(step) {
   document.querySelectorAll(".node").forEach(n => n.classList.remove("active-step", "dim"));
   document.querySelectorAll(".wire").forEach(w => w.classList.remove("path", "hl", "dim"));
 
-  // Collect route nodes
-  const activeNodes = new Set(step.route || [step.node]);
-  activeNodes.add(step.node);
+  const targetNodeId = step.node;
+  const tour = TOURS[currentPathIdx];
 
-  // Mark all unselected nodes as dim
-  document.querySelectorAll(".node").forEach(n => {
-    const id = n.dataset.node;
-    if (id === step.node) {
-      n.classList.add("active-step");
-    } else if (!activeNodes.has(id)) {
-      n.classList.add("dim");
+  // Highlight target node
+  const targetNodeEl = document.querySelector(`[data-node="${targetNodeId}"]`);
+  if (targetNodeEl) targetNodeEl.classList.add("active-step");
+
+  // Determine connected edges and nodes
+  const connectedEdges = new Set();
+  const highlightedNodes = new Set([targetNodeId]);
+
+  // 1. If explicit route exists, add its edges
+  if (step.route && step.route.length > 1) {
+    for (let i = 0; i < step.route.length - 1; i++) {
+      const from = step.route[i];
+      const to = step.route[i + 1];
+      const edge = findEdge(from, to);
+      if (edge) connectedEdges.add(edge.id);
+      highlightedNodes.add(from);
+      highlightedNodes.add(to);
+    }
+  } else {
+    // 2. If consecutive tour steps exist, connect previous step to current
+    if (tour && currentStepIdx > 0 && tour.steps[currentStepIdx - 1]) {
+      const prevNodeId = tour.steps[currentStepIdx - 1].node;
+      const prevEdge = findEdge(prevNodeId, targetNodeId);
+      if (prevEdge) {
+        connectedEdges.add(prevEdge.id);
+        highlightedNodes.add(prevNodeId);
+      }
+    }
+    // 3. Highlight all incident wires (incoming & outgoing)
+    EDGES.forEach(e => {
+      if (e.from === targetNodeId || e.to === targetNodeId) {
+        connectedEdges.add(e.id);
+        highlightedNodes.add(e.from);
+        highlightedNodes.add(e.to);
+      }
+    });
+    VEDGES.forEach(e => {
+      if (e.from === targetNodeId || e.to === targetNodeId) {
+        connectedEdges.add(e.id);
+        highlightedNodes.add(e.from);
+        highlightedNodes.add(e.to);
+      }
+    });
+  }
+
+  // Apply highlight to connected edges
+  connectedEdges.forEach(edgeId => {
+    const el = document.querySelector(`[data-edge="${edgeId}"]`);
+    if (el) {
+      el.classList.add("path", "hl");
     }
   });
 
-  // Activate wires
-  const r = step.route || [step.node];
-  for (let i = 0; i < r.length - 1; i++) {
-    const from = r[i];
-    const to = r[i + 1];
-    const edge = findEdge(from, to);
-    if (edge) {
-      const el = document.querySelector(`[data-edge="${edge.id}"]`);
-      if (el) {
-        el.classList.add("path", "hl");
-      }
-    }
-  }
-
-  // Dim other wires
+  // Dim other wires & nodes
   document.querySelectorAll(".wire").forEach(w => {
     if (!w.classList.contains("path")) {
       w.classList.add("dim");
     }
+  });
+
+  document.querySelectorAll(".node").forEach(n => {
+    const id = n.dataset.node;
+    if (!highlightedNodes.has(id)) {
+      n.classList.add("dim");
+    }
+  });
+}
+
+function highlightConnectedWiresForNode(nodeId) {
+  document.querySelectorAll(".node").forEach(n => n.classList.remove("active-step", "dim"));
+  document.querySelectorAll(".wire").forEach(w => w.classList.remove("path", "hl", "dim"));
+
+  const targetNodeEl = document.querySelector(`[data-node="${nodeId}"]`);
+  if (targetNodeEl) targetNodeEl.classList.add("active-step");
+
+  const connectedNodes = new Set([nodeId]);
+  let count = 0;
+
+  [...EDGES, ...VEDGES].forEach(e => {
+    if (e.from === nodeId || e.to === nodeId) {
+      connectedNodes.add(e.from);
+      connectedNodes.add(e.to);
+      const el = document.querySelector(`[data-edge="${e.id}"]`);
+      if (el) {
+        el.classList.add("path", "hl");
+        count++;
+      }
+    }
+  });
+
+  // Dim unselected wires & nodes
+  document.querySelectorAll(".wire").forEach(w => {
+    if (!w.classList.contains("path")) w.classList.add("dim");
+  });
+  document.querySelectorAll(".node").forEach(n => {
+    if (!connectedNodes.has(n.dataset.node)) n.classList.add("dim");
   });
 }
 
@@ -1337,11 +1404,12 @@ function ensureNodeVisible(nodeId) {
 
 function onNodeClick(nodeId) {
   const tour = TOURS[currentPathIdx];
-  const stepIdx = tour.steps.findIndex(s => s.node === nodeId);
+  const stepIdx = tour ? tour.steps.findIndex(s => s.node === nodeId) : -1;
   if (stepIdx !== -1) {
     currentStepIdx = stepIdx;
     updateStepView();
   } else {
+    highlightConnectedWiresForNode(nodeId);
     animateTokenToNode(nodeId);
   }
   openDetail(nodeId);

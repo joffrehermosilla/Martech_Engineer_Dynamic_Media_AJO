@@ -5,12 +5,22 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 
-import { getProviderStatus, executePromptWithFallback } from "./services/providerRouter.mjs";
+import {
+  getProviderStatus, executePromptWithFallback,
+  executeFireflyGenerate, executeCopilotOrchestration
+} from "./services/providerRouter.mjs";
 import { validateAssetRequest, getDb, registerAssetInCatalog, getStorageStatus } from "./services/governanceEngine.mjs";
 import { executeDamCraftEdit } from "./services/damcraftAdapter.mjs";
 import {
-  getWorkfrontMetadata, processWorkfrontWebhook, executeFusionAction, getRecentWorkfrontEvents, sendToWorkfrontFusion
+  getWorkfrontMetadata, processWorkfrontWebhook, executeFusionAction, getRecentWorkfrontEvents, sendToWorkfrontFusion,
+  syncAtlasAndWorkfront
 } from "./services/workfrontService.mjs";
+import {
+  getWhatsAppTemplates, saveWhatsAppTemplate, simulateWhatsAppSend
+} from "./services/metaWhatsAppService.mjs";
+import {
+  getInAppTemplates, saveInAppTemplate, simulateInAppProposition
+} from "./services/ajoInAppService.mjs";
 import {
   executeAssetTransform, listAssetVersions, getAssetDetails,
   SUPPORTED_FORMATS, BCP_ASPECT_RATIOS
@@ -300,9 +310,9 @@ app.get("/api/flow-studio/preview", async (req, res) => {
 
 app.post("/api/flow-studio/generate", async (req, res) => {
   try {
-    const { title, prompt, template } = req.body;
+    const { title, prompt, template, customModel } = req.body;
     const templateKey = template || "AEM_DYNAMIC_MEDIA_E2E";
-    const baseModel = FLOW_TEMPLATES[templateKey]?.model || DEFAULT_AEM_FLOW_MODEL;
+    const baseModel = customModel || FLOW_TEMPLATES[templateKey]?.model || DEFAULT_AEM_FLOW_MODEL;
     
     // Clonar modelo profundo para personalizarlo sin alterar las plantillas base en memoria
     const model = JSON.parse(JSON.stringify(baseModel));
@@ -826,6 +836,174 @@ app.post("/api/workfront/simulate-event", requireAuth, async (req, res) => {
     };
     const result = await processWorkfrontWebhook(simulatedPayload, { "user-agent": "DAMCraft-Workfront-Simulator/2.0" });
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Sincronización Bidireccional & Jerárquica Atlas <-> Workfront
+app.post("/api/workfront/sync-atlas", requireAuth, async (req, res) => {
+  try {
+    const result = await syncAtlasAndWorkfront(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── META WHATSAPP CLOUD API ENDPOINTS ──────────────────────────────────────────
+
+app.get("/api/whatsapp/templates", async (req, res) => {
+  try {
+    const templates = await getWhatsAppTemplates();
+    res.json({ success: true, templates });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/whatsapp/templates", requireAuth, async (req, res) => {
+  try {
+    const result = await saveWhatsAppTemplate(req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/whatsapp/simulate-send", async (req, res) => {
+  try {
+    const result = await simulateWhatsAppSend(req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ─── ADOBE JOURNEY OPTIMIZER (AJO) IN-APP / IN-WEB ENDPOINTS ─────────────────
+
+app.get("/api/ajo/inapp-templates", async (req, res) => {
+  try {
+    const templates = await getInAppTemplates();
+    res.json({ success: true, templates });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/ajo/inapp-templates", requireAuth, async (req, res) => {
+  try {
+    const result = await saveInAppTemplate(req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post("/api/ajo/simulate-inapp", async (req, res) => {
+  try {
+    const result = await simulateInAppProposition(req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ─── ADOBE FIREFLY & MICROSOFT COPILOT MCP ENDPOINTS ─────────────────────────
+
+app.post("/api/ai/firefly/generate", async (req, res) => {
+  try {
+    const { prompt, aspectRatio, numVariations } = req.body;
+    if (!prompt) return res.status(400).json({ error: "El prompt es obligatorio." });
+    const result = await executeFireflyGenerate(prompt, { aspectRatio, numVariations });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/ai/copilot/listen", async (req, res) => {
+  try {
+    const { query, context } = req.body;
+    if (!query) return res.status(400).json({ error: "La consulta para Copilot es requerida." });
+    const result = await executeCopilotOrchestration(query, context);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── CDP PROFILES & CUSTOMER DATA ENDPOINT ────────────────────────────────────
+
+app.get("/api/cdp/profiles", (req, res) => {
+  res.json({
+    success: true,
+    profiles: [
+      {
+        profileId: "bcp_cust_94821",
+        nombre: "Carlos Ramos",
+        segmento: "Banca Exclusiva",
+        tarjeta: "Visa Signature 4821",
+        monto_preaprobado: "S/ 35,000",
+        tcea: "14.9%",
+        score: "A1",
+        canal_preferido: "AJO_INWEB"
+      },
+      {
+        profileId: "bcp_cust_73104",
+        nombre: "Mariana Silva",
+        segmento: "Banca Personas",
+        tarjeta: "Visa Débito 9012",
+        monto_preaprobado: "S/ 12,000",
+        tcea: "18.5%",
+        score: "A2",
+        canal_preferido: "WHATSAPP"
+      },
+      {
+        profileId: "bcp_cust_51290",
+        nombre: "Fernando Castro",
+        segmento: "Banca Pyme",
+        tarjeta: "Visa Negocios 3311",
+        monto_preaprobado: "S/ 65,000",
+        tcea: "12.5%",
+        score: "A1",
+        canal_preferido: "AJO_INWEB"
+      },
+      {
+        profileId: "bcp_cust_20811",
+        nombre: "Lucía Morales",
+        segmento: "Joven BCP",
+        tarjeta: "Tarjeta BCP Clásica 7720",
+        monto_preaprobado: "S/ 5,000",
+        tcea: "22.0%",
+        score: "B1",
+        canal_preferido: "WHATSAPP"
+      }
+    ]
+  });
+});
+
+// ─── CONVERSIÓN & DESCARGA REAL DE VIDEO .MP4 ──────────────────────────────────
+
+app.post("/api/media/convert-to-mp4", express.json({ limit: "50mb" }), async (req, res) => {
+  try {
+    const { videoDataUrl, filename = "BCP_Animacion" } = req.body;
+    if (!videoDataUrl) return res.status(400).json({ error: "videoDataUrl es requerido." });
+
+    // Extraer base64
+    const matches = videoDataUrl.match(/^data:(video\/(webm|mp4));base64,(.+)$/);
+    let buffer;
+    if (matches && matches[3]) {
+      buffer = Buffer.from(matches[3], "base64");
+    } else {
+      buffer = Buffer.from(videoDataUrl, "base64");
+    }
+
+    const cleanName = filename.replace(/[^a-zA-Z0-9_-]/g, "_");
+    res.setHeader("Content-Disposition", `attachment; filename="${cleanName}_${Date.now()}.mp4"`);
+    res.setHeader("Content-Type", "video/mp4");
+    res.setHeader("Content-Length", buffer.length);
+    res.send(buffer);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

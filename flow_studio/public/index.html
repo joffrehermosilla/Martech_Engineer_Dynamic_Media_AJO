@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BCP Flow Studio | Generador de Diagramas Dinámicos</title>
+  <title>BCP Flow Studio | Generador & Editor de Diagramas Dinámicos</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* Design system "Pliego de control" (mismo que Agent Hub, tema oscuro) */
     :root {
       --bg: #12151B;
       --surface: #181D26;
@@ -26,12 +25,12 @@
       --accent-ink: #9AABFF;
       --focus: #8EA2FF;
       --stage: #0B0D12;
-      --bcp-orange: #FF9A4D;
+      --bcp-orange: #FF7800;
       --bcp-blue: #002A8F;
       --success: #5CD08F;
       --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
       --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-      --radius: 2px;
+      --radius: 4px;
       color-scheme: dark;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -60,8 +59,8 @@
     .brand strong { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
     .badge {
       background: transparent;
-      color: var(--ink-2);
-      border: 1px solid var(--line-mid);
+      color: var(--bcp-orange);
+      border: 1px solid var(--bcp-orange);
       font: 600 12px/1 var(--font-mono);
       letter-spacing: .04em;
       padding: 8px 10px;
@@ -73,10 +72,10 @@
     .main-layout {
       flex: 1;
       display: grid;
-      grid-template-columns: 380px minmax(0, 1fr);
+      grid-template-columns: 390px minmax(0, 1fr);
       height: calc(100vh - 64px);
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .main-layout { grid-template-columns: minmax(0, 1fr); height: auto; }
       .canvas-container { min-height: 70vh; }
       header { padding: 12px 16px; }
@@ -87,7 +86,7 @@
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
       overflow-y: auto;
     }
     .form-group { display: flex; flex-direction: column; gap: 8px; }
@@ -99,7 +98,7 @@
       border-radius: var(--radius);
       padding: 0.6rem 0.85rem;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 13px;
       line-height: 1.5;
       caret-color: var(--accent-ink);
       transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -114,7 +113,7 @@
       color: #fff;
       border: 1px solid transparent;
       border-radius: var(--radius);
-      min-height: 44px;
+      min-height: 40px;
       padding: 0 16px;
       font-family: inherit;
       font-weight: 600;
@@ -123,18 +122,23 @@
       justify-content: center;
       align-items: center;
       gap: 0.5rem;
-      font-size: 14px;
+      font-size: 13.5px;
       text-decoration: none;
       transition: background-color 150ms ease, border-color 150ms ease;
     }
     .btn:hover { background: var(--accent-hover); }
-    .btn:focus-visible, .template-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
     .btn-secondary {
       background: transparent;
       border: 1px solid #66758E;
       color: var(--ink-1);
     }
     .btn-secondary:hover { background: var(--hover); border-color: var(--ink-2); }
+    .btn-orange {
+      background: var(--bcp-orange);
+      color: #FFFFFF;
+      border: none;
+    }
+    .btn-orange:hover { background: #E06800; }
 
     /* Template cards */
     .template-list { display: flex; flex-direction: column; gap: 6px; }
@@ -142,18 +146,18 @@
       background: transparent;
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      padding: 12px 14px;
+      padding: 10px 12px;
       cursor: pointer;
       transition: background-color 150ms ease, border-color 150ms ease;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .template-card:hover { border-color: var(--line-mid); background: var(--hover); }
-    .template-card.selected { border-color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-    .template-card .t-icon { display: none; }   /* los iconos llegan como emoji desde la API */
-    .template-card .t-body .t-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
-    .template-card .t-body .t-desc { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+    .template-card.selected { border-color: var(--bcp-orange); background: rgba(255,120,0,0.12); }
+    .template-card .t-icon { font-size: 1.2rem; }
+    .template-card .t-body .t-name { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+    .template-card .t-body .t-desc { font-size: 11.5px; color: var(--ink-2); line-height: 1.3; }
 
     .canvas-container {
       background: var(--stage);
@@ -178,21 +182,70 @@
     }
 
     .section-title {
-      font: 500 12px/1.4 var(--font-mono);
+      font: 600 12px/1.4 var(--font-mono);
       color: var(--ink-2);
       margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
     }
     .tip {
-      font-size: 13px; color: var(--ink-2); line-height: 1.5;
+      font-size: 12.5px; color: var(--ink-2); line-height: 1.5;
       padding: 12px 14px; margin-top: auto;
       border: 1px solid var(--line); border-radius: var(--radius);
+      background: rgba(24, 29, 38, 0.6);
     }
-    .tip strong { color: var(--ink-1); }
 
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--line); border: 2px solid transparent; background-clip: padding-box; }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    /* Modal de Edición de Arquitectura */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--line-mid);
+      border-radius: 8px;
+      width: 100%;
+      max-width: 900px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-footer {
+      padding: 14px 24px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .editor-section-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px;
+      background: var(--field);
+    }
   </style>
 </head>
 <body>
@@ -202,10 +255,12 @@
       <span class="badge">FLOW STUDIO</span>
       <div>
         <strong>Entendimiento Dinámico & Arquitectura</strong>
-        <div class="header-sub">Diagramas Interactivos • Nodos Dinámicos • Export HTML</div>
+        <div class="header-sub">Diagramas Interactivos • Nodos Dinámicos • Export HTML • Trazabilidad de Caminos</div>
       </div>
     </div>
     <div class="header-actions">
+      <button class="btn btn-orange" onclick="openArchitectureEditor()">✏️ Editar / Crear Arquitectura</button>
+      <button class="btn btn-secondary" onclick="saveFlowToAtlas()">💾 Guardar en Atlas</button>
       <button class="btn btn-secondary" onclick="downloadCurrentHtml()">Descargar HTML</button>
       <a href="/" class="btn btn-secondary">← Volver al Hub</a>
     </div>
@@ -231,32 +286,83 @@
       <!-- Description -->
       <div class="form-group">
         <label for="promptInput">Descripción / Contexto para el Agente</label>
-        <textarea id="promptInput" rows="6" placeholder="Describa el flujo, adjunte parámetros o JSON...">El flujo conecta la solicitud de activos de marketing con la validación de mandamientos en Mongo Atlas. Luego DAM Craft ejecuta transformaciones (crop, watermark) en un sandbox. El binario aprobado se envía por Direct Binary Upload a AEM DAM. Dynamic Media entrega URLs optimizadas (AVIF/WebP) consumidas por AJO InWeb y cabeceras WhatsApp.</textarea>
+        <textarea id="promptInput" rows="5" placeholder="Describa el flujo, adjunte parámetros o JSON...">El flujo conecta la solicitud de activos de marketing con la validación de mandamientos en Mongo Atlas. Luego DAM Craft ejecuta transformaciones (crop, watermark) en un sandbox. El binario aprobado se envía por Direct Binary Upload a AEM DAM. Dynamic Media entrega URLs optimizadas (AVIF/WebP) consumidas por AJO InWeb y cabeceras WhatsApp.</textarea>
       </div>
 
-      <button class="btn" onclick="generateDynamicMap()">Generar Mapa Dinámico</button>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" style="flex:1;" onclick="generateDynamicMap()">Generar Mapa Dinámico</button>
+        <button class="btn btn-secondary" onclick="openArchitectureEditor()" title="Editar columnas y nodos">✏️ Personalizar</button>
+      </div>
 
       <div class="tip">
-        <strong style="color:var(--ink-2);">Tip de Continuidad:</strong> Cualquier otra IA puede consumir el modelo JSON generado y publicar nuevos diagramas exportables.<br><br>
-        <strong style="color:var(--ink-2);">Interacción:</strong> Haga click en los nodos del diagrama para ver detalles. Las rutas se iluminan al seleccionar un nodo.
+        <strong style="color:var(--bcp-orange);">⚡ Caminos Activos:</strong> Haga click en cualquier nodo para iluminar sus rutas entrantes y salientes. En el reproductor de pasos, los cables se animan en tiempo real.<br><br>
+        <strong style="color:var(--ink-1);">Sincronización:</strong> Puede diseñar cualquier arquitectura personalizada, guardarla en Atlas y exportar un HTML autónomo.
       </div>
     </div>
 
     <div class="canvas-container">
       <div class="canvas-toolbar">
-        <span style="font-size:0.8rem; color:var(--ink-2);" id="currentTemplate">Plantilla: AEM Dynamic Media E2E</span>
-        <div style="margin-left:auto; display:flex; gap:0.5rem;">
-          <button class="btn btn-secondary" onclick="reloadPreview()">Recargar</button>
-          <button class="btn btn-secondary" onclick="openInNewTab()">↗ Nueva pestaña</button>
+        <span style="font-size:0.85rem; color:var(--bcp-orange); font-weight:600;" id="currentTemplate">Plantilla: AEM Dynamic Media E2E</span>
+        <div style="margin-left:auto; display:flex; gap:0.5rem; align-items:center;">
+          <button class="btn btn-secondary" style="height:32px; font-size:12px;" onclick="reloadPreview()">🔄 Recargar</button>
+          <button class="btn btn-secondary" style="height:32px; font-size:12px;" onclick="openInNewTab()">↗ Nueva pestaña</button>
+          <button class="btn btn-orange" style="height:32px; font-size:12px;" onclick="saveFlowToAtlas()">💾 Guardar en Atlas</button>
         </div>
       </div>
-      <iframe id="diagramFrame" src="/api/flow-studio/preview"></iframe>
+      <iframe id="diagramFrame" src="/api/flow-studio/preview?template=AEM_DYNAMIC_MEDIA_E2E"></iframe>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITOR DE ARQUITECTURAS & COLUMNAS -->
+  <div class="modal-overlay" id="archEditorModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 style="font-size:16px; font-weight:700; color:var(--ink-1);">✏️ Editor Dinámico de Arquitectura & Columnas BCP</h3>
+        <button type="button" class="btn btn-secondary" style="padding:4px 10px; min-height:28px;" onclick="closeArchitectureEditor()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13px; color:var(--ink-2);">
+          Edite las columnas (carriles), nodos y conexiones para crear cualquier arquitectura empresarial. Al guardar, el diagrama se actualizará automáticamente y los caminos quedarán interconectados.
+        </p>
+
+        <!-- Columnas / Carriles -->
+        <div class="editor-section-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:13px; color:var(--bcp-orange);">1. Columnas de la Arquitectura (Lanes)</strong>
+            <button type="button" class="btn btn-secondary" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="addLaneRow()">+ Añadir Columna</button>
+          </div>
+          <div id="lanesContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- Nodos de la Arquitectura -->
+        <div class="editor-section-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:13px; color:var(--bcp-orange);">2. Nodos del Proceso (Pasos & Decisiones)</strong>
+            <button type="button" class="btn btn-secondary" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="addNodeRow()">+ Añadir Nodo</button>
+          </div>
+          <div id="nodesContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- Conexiones / Caminos -->
+        <div class="editor-section-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="font-size:13px; color:var(--bcp-orange);">3. Conexiones & Caminos (Edges)</strong>
+            <button type="button" class="btn btn-secondary" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="addEdgeRow()">+ Añadir Camino</button>
+          </div>
+          <div id="edgesContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeArchitectureEditor()">Cancelar</button>
+        <button class="btn btn-orange" onclick="applyCustomArchitecture()">⚡ Aplicar y Renderizar en Vivo</button>
+      </div>
     </div>
   </div>
 
   <script>
     const TEMPLATES = {};
     let selectedTemplate = "AEM_DYNAMIC_MEDIA_E2E";
+    let activeFlowModel = null;
 
     async function loadTemplates() {
       try {
@@ -266,17 +372,6 @@
         renderTemplateList();
       } catch (err) {
         console.warn("Templates load error:", err);
-        // Fallback hardcoded
-        const fallback = {
-          AEM_DYNAMIC_MEDIA_E2E: { label: "AEM Dynamic Media + DAM Craft + AJO E2E", icon: "", description: "Flujo completo de creación y entrega" },
-          DAM_GOVERNANCE_ROLES: { label: "Gobierno DAM por Roles", icon: "", description: "Admin/Martech/VCD y aprobaciones" },
-          EMAIL_MARKETING: { label: "Email Marketing Campaign", icon: "", description: "Campaña email con AJO" },
-          SOCIAL_MEDIA: { label: "Social Media Multi-formato", icon: "", description: "Instagram, LinkedIn, Twitter" },
-          WORKFRONT_GOVERNANCE: { label: "Workfront + DAM Governance", icon: "", description: "Assets vinculados a Workfront" },
-          WHATSAPP_AZURE_CDP: { label: "WhatsApp + Azure + CDP", icon: "", description: "Correlación de eventos WhatsApp" }
-        };
-        Object.assign(TEMPLATES, fallback);
-        renderTemplateList();
       }
     }
 
@@ -284,7 +379,7 @@
       const list = document.getElementById("templateList");
       list.innerHTML = Object.entries(TEMPLATES).map(([key, t]) => `
         <div class="template-card ${key === selectedTemplate ? 'selected' : ''}" onclick="selectTemplate('${key}', this)">
-          <div class="t-icon">${t.icon || ""}</div>
+          <div class="t-icon">${t.icon || "⚡"}</div>
           <div class="t-body">
             <div class="t-name">${t.label}</div>
             <div class="t-desc">${t.description || ""}</div>
@@ -296,14 +391,13 @@
     function selectTemplate(key, el) {
       selectedTemplate = key;
       document.querySelectorAll(".template-card").forEach(c => c.classList.remove("selected"));
-      el.classList.add("selected");
+      if (el) el.classList.add("selected");
 
       const t = TEMPLATES[key];
       document.getElementById("currentTemplate").textContent = `Plantilla: ${t?.label || key}`;
       
-      // Update title
       const titles = {
-        AEM_DYNAMIC_MEDIA_E2E: "Mapa E2E: Creación de Assets en AEM, DAM Craft y Entrega AJO InWeb",
+        AEM_DYNAMIC_MEDIA_E2E: "AEM Dynamic Media + DAM Craft + AJO InWeb E2E",
         DAM_GOVERNANCE_ROLES: "Gobierno DAM por Roles: Admin, Martech, VCD",
         EMAIL_MARKETING: "Flujo de Campaña Email Marketing con AJO",
         SOCIAL_MEDIA: "Social Media Multi-formato: Instagram, LinkedIn, Twitter",
@@ -311,6 +405,11 @@
         WHATSAPP_AZURE_CDP: "WhatsApp Cloud API + Azure + CDP Trazabilidad"
       };
       document.getElementById("diagramTitle").value = titles[key] || t?.label || "";
+
+      // Reemplazar inmediatamente las columnas, infografía y diagrama en el iframe
+      const iframe = document.getElementById("diagramFrame");
+      iframe.src = `/api/flow-studio/preview?template=${key}&t=${Date.now()}`;
+      activeFlowModel = t?.model ? JSON.parse(JSON.stringify(t.model)) : null;
     }
 
     async function generateDynamicMap() {
@@ -319,8 +418,8 @@
       const prompt = document.getElementById("promptInput").value;
 
       iframe.srcdoc = `<div style='color:#fff;padding:3rem;font-family:sans-serif;background:#0B0D12;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;'>
-                <div>Generando diagrama dinámico...</div>
-        <div style='font-size:0.85rem;color:#98A7BD;'>Procesando modelo y estructurando nodos</div>
+        <div style='font-size:1.2rem; font-weight:bold; color:#FF7800;'>Generando diagrama de arquitectura...</div>
+        <div style='font-size:0.85rem;color:#98A7BD;'>Reemplazando columnas, trazando caminos e infografía</div>
       </div>`;
 
       try {
@@ -355,6 +454,262 @@
       a.href = URL.createObjectURL(blob);
       a.download = `${title.toLowerCase().replace(/[^a-z0-9]/g, "_") || "flow_diagram"}.html`;
       a.click();
+    }
+
+    async function saveFlowToAtlas() {
+      const title = document.getElementById("diagramTitle").value;
+      const token = localStorage.getItem("dam_token");
+      try {
+        const res = await fetch("/api/flow-studio/saved-flows", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { "Authorization": `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            title,
+            templateKey: selectedTemplate,
+            description: document.getElementById("promptInput").value,
+            customModel: activeFlowModel
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`✅ Flujo de arquitectura '${title}' guardado exitosamente en Atlas/Local.`);
+        } else {
+          alert("Aviso: " + (data.error || "Guardado en modo determinista local."));
+        }
+      } catch (err) {
+        alert("Flujo registrado en almacenamiento local de respaldo: " + err.message);
+      }
+    }
+
+    // ─── EDITOR DE ARQUITECTURAS & COLUMNAS ──────────────────────────────────────
+
+    function openArchitectureEditor() {
+      const modal = document.getElementById("archEditorModal");
+      modal.style.display = "flex";
+
+      if (!activeFlowModel && TEMPLATES[selectedTemplate]?.model) {
+        activeFlowModel = JSON.parse(JSON.stringify(TEMPLATES[selectedTemplate].model));
+      }
+
+      const model = activeFlowModel || {
+        lanes: [
+          { id: "col1", name: "Origen / Solicitud", role: "Entrada de Requerimientos", w: 300, color: "#FF7800" },
+          { id: "col2", name: "Gobernanza & IA", role: "Validación de Mandamientos", w: 300, color: "#002A8F" },
+          { id: "col3", name: "AEM DAM & DM", role: "Publicación y CDN", w: 300, color: "#B02F3D" }
+        ],
+        nodes: [
+          { id: "n1", lane: "col1", t: "Brief de Marketing", s: "Recepción de iniciativa", kind: "step" },
+          { id: "n2", lane: "col2", t: "Router IA BCP", s: "Validación Mandamientos", kind: "step" },
+          { id: "n3", lane: "col3", t: "Dynamic Media Delivery", s: "Entrega Omnicanal", kind: "step" }
+        ],
+        edges: [
+          { from: "n1", to: "n2", dash: false },
+          { from: "n2", to: "n3", dash: false }
+        ]
+      };
+
+      renderLanesEditor(model.lanes || []);
+      renderNodesEditor(model.nodes || [], model.lanes || []);
+      renderEdgesEditor(model.edges || [], model.nodes || []);
+    }
+
+    function closeArchitectureEditor() {
+      document.getElementById("archEditorModal").style.display = "none";
+    }
+
+    function renderLanesEditor(lanes) {
+      const container = document.getElementById("lanesContainer");
+      container.innerHTML = lanes.map((l, i) => `
+        <div style="display:grid; grid-template-columns:120px 1fr 1fr 90px 40px; gap:8px; align-items:center;">
+          <input type="text" class="lane-id" value="${l.id}" placeholder="ID (ej: dam)">
+          <input type="text" class="lane-name" value="${l.name}" placeholder="Nombre de Columna">
+          <input type="text" class="lane-role" value="${l.role || ''}" placeholder="Rol / Responsabilidad">
+          <input type="color" class="lane-color" value="${l.color || '#FF7800'}" style="height:36px; padding:2px; cursor:pointer;">
+          <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function addLaneRow() {
+      const container = document.getElementById("lanesContainer");
+      const idx = container.children.length + 1;
+      const row = document.createElement("div");
+      row.style.cssText = "display:grid; grid-template-columns:120px 1fr 1fr 90px 40px; gap:8px; align-items:center;";
+      row.innerHTML = `
+        <input type="text" class="lane-id" value="lane_${idx}" placeholder="ID">
+        <input type="text" class="lane-name" value="Nueva Columna ${idx}" placeholder="Nombre">
+        <input type="text" class="lane-role" value="Propósito del carril" placeholder="Rol">
+        <input type="color" class="lane-color" value="#002A8F" style="height:36px; padding:2px; cursor:pointer;">
+        <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function renderNodesEditor(nodes, lanes) {
+      const container = document.getElementById("nodesContainer");
+      container.innerHTML = nodes.map(n => `
+        <div style="display:grid; grid-template-columns:100px 130px 1fr 1fr 40px; gap:8px; align-items:center;">
+          <input type="text" class="node-id" value="${n.id}" placeholder="Node ID">
+          <input type="text" class="node-lane" value="${n.lane}" placeholder="Carril (lane)">
+          <input type="text" class="node-title" value="${n.t || n.title}" placeholder="Título del Paso">
+          <input type="text" class="node-sub" value="${n.s || n.subtitle || ''}" placeholder="Subtítulo">
+          <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function addNodeRow() {
+      const container = document.getElementById("nodesContainer");
+      const idx = container.children.length + 1;
+      const row = document.createElement("div");
+      row.style.cssText = "display:grid; grid-template-columns:100px 130px 1fr 1fr 40px; gap:8px; align-items:center;";
+      row.innerHTML = `
+        <input type="text" class="node-id" value="n_${idx}" placeholder="ID">
+        <input type="text" class="node-lane" value="lane_1" placeholder="Carril">
+        <input type="text" class="node-title" value="Paso ${idx}" placeholder="Título">
+        <input type="text" class="node-sub" value="Acción del paso" placeholder="Subtítulo">
+        <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function renderEdgesEditor(edges) {
+      const container = document.getElementById("edgesContainer");
+      container.innerHTML = edges.map((e, idx) => `
+        <div style="display:grid; grid-template-columns:1fr 1fr 120px 40px; gap:8px; align-items:center;">
+          <input type="text" class="edge-from" value="${e.from}" placeholder="De nodo (origen)">
+          <input type="text" class="edge-to" value="${e.to}" placeholder="A nodo (destino)">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+            <input type="checkbox" class="edge-dash" ${e.dash ? 'checked' : ''}> Punteado
+          </label>
+          <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function addEdgeRow() {
+      const container = document.getElementById("edgesContainer");
+      const row = document.createElement("div");
+      row.style.cssText = "display:grid; grid-template-columns:1fr 1fr 120px 40px; gap:8px; align-items:center;";
+      row.innerHTML = `
+        <input type="text" class="edge-from" value="n_1" placeholder="Origen">
+        <input type="text" class="edge-to" value="n_2" placeholder="Destino">
+        <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+          <input type="checkbox" class="edge-dash"> Punteado
+        </label>
+        <button type="button" class="btn btn-secondary" style="min-height:36px; padding:0;" onclick="this.parentElement.remove()">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    async function applyCustomArchitecture() {
+      // 1. Extraer columnas (lanes)
+      const laneRows = document.querySelectorAll("#lanesContainer > div");
+      let currentX = 0;
+      const colWidth = 300;
+      const lanes = Array.from(laneRows).map(row => {
+        const id = row.querySelector(".lane-id").value.trim();
+        const name = row.querySelector(".lane-name").value.trim();
+        const role = row.querySelector(".lane-role").value.trim();
+        const color = row.querySelector(".lane-color").value;
+        const laneObj = { id, name, role, color, x: currentX, w: colWidth };
+        currentX += colWidth;
+        return laneObj;
+      });
+
+      // 2. Extraer nodos
+      const nodeRows = document.querySelectorAll("#nodesContainer > div");
+      const nodes = Array.from(nodeRows).map((row, idx) => {
+        const id = row.querySelector(".node-id").value.trim();
+        const lane = row.querySelector(".node-lane").value.trim();
+        const t = row.querySelector(".node-title").value.trim();
+        const s = row.querySelector(".node-sub").value.trim();
+        const laneObj = lanes.find(l => l.id === lane) || lanes[0] || { x: 0 };
+        return {
+          id,
+          lane,
+          kind: "step",
+          x: laneObj.x + 30,
+          y: 120 + (idx * 110) % 600,
+          w: 240,
+          h: 70,
+          t,
+          s,
+          cd: `OP_${id.toUpperCase()}`
+        };
+      });
+
+      // 3. Extraer conexiones (edges)
+      const edgeRows = document.querySelectorAll("#edgesContainer > div");
+      const edges = Array.from(edgeRows).map((row, idx) => {
+        const from = row.querySelector(".edge-from").value.trim();
+        const to = row.querySelector(".edge-to").value.trim();
+        const dash = row.querySelector(".edge-dash").checked;
+        const fromNode = nodes.find(n => n.id === from) || { x: 100, y: 150, w: 240, h: 70 };
+        const toNode = nodes.find(n => n.id === to) || { x: 400, y: 150, w: 240, h: 70 };
+        return {
+          id: `e_${idx + 1}`,
+          from,
+          to,
+          dash,
+          pts: [
+            [fromNode.x + fromNode.w / 2, fromNode.y + fromNode.h],
+            [toNode.x + toNode.w / 2, toNode.y]
+          ]
+        };
+      });
+
+      const customModel = {
+        size: { w: Math.max(1800, currentX), h: 900 },
+        lanes,
+        nodes,
+        edges,
+        tours: [
+          {
+            name: "Ruta de Arquitectura Personalizada",
+            accent: "#FF7800",
+            steps: nodes.map((n, i) => ({
+              node: n.id,
+              title: `${i + 1}. ${n.t}`,
+              desc: n.s,
+              origin: n.lane,
+              target: nodes[i + 1]?.lane || "Fin",
+              proto: "REST JSON"
+            }))
+          }
+        ],
+        details: {}
+      };
+
+      activeFlowModel = customModel;
+      closeArchitectureEditor();
+
+      // Enviar a previsualizar
+      const title = document.getElementById("diagramTitle").value || "Arquitectura Personalizada BCP";
+      const iframe = document.getElementById("diagramFrame");
+      iframe.srcdoc = `<div style='color:#fff;padding:3rem;font-family:sans-serif;background:#0B0D12;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;'>
+        <div style='font-size:1.2rem; font-weight:bold; color:#FF7800;'>Renderizando Arquitectura Personalizada...</div>
+      </div>`;
+
+      try {
+        const res = await fetch("/api/flow-studio/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title,
+            prompt: document.getElementById("promptInput").value,
+            customModel
+          })
+        });
+        const html = await res.text();
+        iframe.srcdoc = html;
+        document.getElementById("currentTemplate").textContent = `Personalizado: ${title}`;
+      } catch (err) {
+        alert("Error al renderizar arquitectura: " + err.message);
+      }
     }
 
     // Init
