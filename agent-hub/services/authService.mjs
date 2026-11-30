@@ -1,7 +1,7 @@
 /**
  * authService.mjs
  * Sistema de autenticación basado en roles para la plataforma DAM Martech.
- * Roles: ADMIN | MARTECH | VCD | VIEWER
+ * Roles: ADMIN | MARTECH_DAM | MARTECH_TEMPLATE | VCD | VIEWER
  * Almacenamiento: MongoDB Atlas (colección: platform_users)
  */
 
@@ -25,13 +25,26 @@ const ROLE_PERMISSIONS = {
     canSeeAllAssets: true,
     canConnectExternalDB: true
   },
-  MARTECH: {
-    label: "Martech Engineer",
-    icon: "⚙️",
+  MARTECH_DAM: {
+    label: "Martech DAM",
+    icon: "🗄️",
     color: "#0084FF",
+    tabs: ["governance", "damcraft", "catalog", "providers", "flow", "notifications", "workfront", "editor", "compositor"],
+    canApprove: false,
+    canEdit: true,
+    canCreatePolicies: true,
+    canManageRoles: false,
+    canManageSquads: false,
+    canSeeAllAssets: true,
+    canConnectExternalDB: false
+  },
+  MARTECH_TEMPLATE: {
+    label: "Martech Templates",
+    icon: "📐",
+    color: "#7C3AED",
     tabs: ["governance", "damcraft", "catalog", "providers", "flow", "notifications", "workfront", "editor", "compositor", "whatsapp", "inapp"],
-    canApprove: true,
-    canEdit: false,
+    canApprove: false,
+    canEdit: true,
     canCreatePolicies: true,
     canManageRoles: false,
     canManageSquads: false,
@@ -42,7 +55,7 @@ const ROLE_PERMISSIONS = {
     label: "Visual Content Designer",
     icon: "🎨",
     color: "#10B981",
-    tabs: ["damcraft", "catalog", "flow", "editor", "compositor", "workfront", "whatsapp", "inapp"],
+    tabs: ["damcraft", "catalog", "editor", "compositor", "workfront"],
     canApprove: false,
     canEdit: true,
     canCreatePolicies: false,
@@ -55,7 +68,7 @@ const ROLE_PERMISSIONS = {
     label: "Viewer",
     icon: "👁️",
     color: "#94A3B8",
-    tabs: ["catalog", "flow"],
+    tabs: ["catalog"],
     canApprove: false,
     canEdit: false,
     canCreatePolicies: false,
@@ -91,9 +104,9 @@ export async function loginUser(username, password) {
     // Buscar usuario en Atlas
     let user = await db.collection("platform_users").findOne({ username });
 
-    // Si no existe ningún usuario, crear admin por defecto
+    // Si no existe ningún usuario o faltan los perfiles nuevos, asegurar seed
     const totalUsers = await db.collection("platform_users").countDocuments();
-    if (totalUsers === 0) {
+    if (totalUsers === 0 || (!user && (username === "martech_dam" || username === "martech_tpl"))) {
       await seedDefaultUsers(db);
       user = await db.collection("platform_users").findOne({ username });
     }
@@ -101,6 +114,10 @@ export async function loginUser(username, password) {
     if (!user) {
       return { success: false, error: "Usuario no encontrado." };
     }
+
+    // Compatibilidad con rol legado MARTECH
+    const effectiveRole = user.role === "MARTECH" ? "MARTECH_DAM" : user.role;
+    const rolePerms = ROLE_PERMISSIONS[effectiveRole] || ROLE_PERMISSIONS.VIEWER;
 
     if (!user.isActive) {
       return { success: false, error: "Usuario deshabilitado. Contacte al administrador." };
@@ -117,11 +134,11 @@ export async function loginUser(username, password) {
       token,
       userId: user._id.toString(),
       username: user.username,
-      role: user.role,
+      role: effectiveRole,
       fullName: user.fullName,
       networkGroup: user.networkGroup || "DEFAULT",
       squadId: user.squadId || null,
-      permissions: ROLE_PERMISSIONS[user.role],
+      permissions: rolePerms,
       createdAt: Date.now(),
       expiresAt: Date.now() + (8 * 60 * 60 * 1000) // 8 horas
     };
@@ -132,7 +149,7 @@ export async function loginUser(username, password) {
     await db.collection("audit_log").insertOne({
       action: "USER_LOGIN",
       username: user.username,
-      role: user.role,
+      role: effectiveRole,
       networkGroup: user.networkGroup,
       timestamp: new Date(),
       ip: "platform"
@@ -144,9 +161,9 @@ export async function loginUser(username, password) {
       user: {
         username: user.username,
         fullName: user.fullName,
-        role: user.role,
+        role: effectiveRole,
         networkGroup: user.networkGroup,
-        permissions: ROLE_PERMISSIONS[user.role]
+        permissions: rolePerms
       }
     };
   } catch (err) {
@@ -239,10 +256,18 @@ async function seedDefaultUsers(db) {
       isActive: true
     },
     {
-      username: "martech1",
+      username: "martech_dam",
       password: "Martech2026!",
-      fullName: "Martech Engineer",
-      role: "MARTECH",
+      fullName: "Martech DAM Engineer",
+      role: "MARTECH_DAM",
+      networkGroup: "MARTECH_TEAM",
+      isActive: true
+    },
+    {
+      username: "martech_tpl",
+      password: "Martech2026!",
+      fullName: "Martech Templates Engineer",
+      role: "MARTECH_TEMPLATE",
       networkGroup: "MARTECH_TEAM",
       isActive: true
     },
@@ -265,6 +290,8 @@ async function seedDefaultUsers(db) {
   ];
 
   for (const u of defaultUsers) {
+    const existing = await db.collection("platform_users").findOne({ username: u.username });
+    if (existing) continue;
     const salt = crypto.randomBytes(16).toString("hex");
     const passwordHash = hashPassword(u.password, salt);
     await db.collection("platform_users").insertOne({

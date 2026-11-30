@@ -229,7 +229,7 @@ app.put("/api/admin/view-config", requireAuth, requirePermission("canManageRoles
 
 // ─── NOTIFICATIONS & APPROVALS ───────────────────────────────────────────────
 
-app.get("/api/notifications/pending", requireAuth, requirePermission("canApprove"), async (req, res) => {
+app.get("/api/notifications/pending", requireAuth, async (req, res) => {
   try {
     const items = await getPendingNotifications(req.session.role, req.session.networkGroup);
     res.json({ count: items.length, items });
@@ -1312,7 +1312,8 @@ app.listen(PORT, () => {
   console.log(`================================================================`);
   console.log(`👤 Usuarios por defecto (primera ejecución):`);
   console.log(`   admin / Admin2026! → ADMIN`);
-  console.log(`   martech1 / Martech2026! → MARTECH`);
+  console.log(`   martech_dam / Martech2026! → MARTECH_DAM`);
+  console.log(`   martech_tpl / Martech2026! → MARTECH_TEMPLATE`);
   console.log(`   designer1 / Design2026! → VCD`);
   console.log(`   viewer1 / View2026! → VIEWER`);
   console.log(`================================================================`);
