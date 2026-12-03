@@ -2225,7 +2225,7 @@
         </div>
       </div>
       <div class="card" style="height:600px; padding:0; overflow:hidden;">
-        <iframe id="flowFrame" src="/api/flow-studio/preview" style="width:100%; height:100%; border:none;"></iframe>
+        <iframe id="flowFrame" title="Preview del flujo" style="width:100%; height:100%; border:none;"></iframe>
       </div>
     </section>
 
@@ -4334,13 +4334,13 @@
       // Filter tabs by role
       filterTabsByRole(role, perms.tabs);
 
-      // Initial loads
-      loadProviders();
-      loadFlowTemplates();
-      loadNotifications();
-      loadConnections();
-      loadEnvStatus();
-      loadWfStrategy();
+      // Cargas iniciales solo de las pestañas del rol (el servidor devuelve 403 al resto)
+      const roleTabs = perms.tabs || [];
+      if (roleTabs.includes("providers")) loadProviders();
+      if (roleTabs.includes("flow")) { loadFlowTemplates(); loadFlowFramePreview(); }
+      if (roleTabs.includes("notifications")) loadNotifications();
+      if (roleTabs.includes("connections")) { loadConnections(); loadEnvStatus(); }
+      if (roleTabs.includes("workfront") || roleTabs.includes("connections")) loadWfStrategy();
 
       // Activate first visible tab
       const firstVisibleTab = document.querySelector(".tab-btn:not([style*='none'])");
@@ -4434,12 +4434,36 @@
     // ═══════════════════════════════════════════════════
     // API FETCH HELPER
     // ═══════════════════════════════════════════════════
-    async function apiFetch(url, options = {}) {
+    let sessionEnding = false;
+
+    /** Sesión caducada o token inválido: se cierra sin preguntar. */
+    function endExpiredSession() {
+      const hadSession = Boolean(SESSION);
+      localStorage.removeItem("dam_token");
+      currentToken = null;
+      SESSION = null;
+      if (!hadSession || sessionEnding) return; // al cargar la página basta con mostrar el login
+      sessionEnding = true;
+      showToast("Su sesión ha caducado. Vuelva a iniciar sesión.", "error");
+      setTimeout(() => location.reload(), 1500);
+    }
+
+    /** fetch con token. Devuelve la Response (para HTML, blobs o descargas). */
+    async function apiFetchRaw(url, options = {}) {
       const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
       if (currentToken) headers["Authorization"] = `Bearer ${currentToken}`;
       const res = await fetch(url, { ...options, headers });
-      if (res.status === 401) { doLogout(); return {}; }
-      return res.json().catch(() => ({}));
+      if (res.status === 401) endExpiredSession();
+      if (res.status === 403) showToast("Su rol no tiene permiso para esta acción.", "error");
+      return res;
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await apiFetchRaw(url, options);
+      if (res.status === 401) return { success: false, status: 401 };
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403) return { success: false, status: 403, ...data };
+      return data;
     }
 
     // ═══════════════════════════════════════════════════
@@ -5235,11 +5259,11 @@
       frame.src = "";
       frame.srcdoc = `<div style='color:#fff;padding:2rem;font-family:sans-serif;background:#05080E;height:100vh;display:flex;align-items:center;justify-content:center;'>Generando diagrama...</div>`;
       try {
-        const res = await fetch("/api/flow-studio/generate", {
+        const res = await apiFetchRaw("/api/flow-studio/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title, prompt: document.getElementById("flowPromptInput")?.value || "", template: selectedFlowTemplate })
         });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const html = await res.text();
         frame.srcdoc = html;
         showToast("Diagrama generado exitosamente", "success");
@@ -5248,9 +5272,23 @@
       }
     }
 
+    /** El preview exige sesión: se carga con token y se pinta en srcdoc (un iframe src no envía el header). */
+    async function loadFlowFramePreview() {
+      const frame = document.getElementById("flowFrame");
+      if (!frame) return;
+      try {
+        const res = await apiFetchRaw(`/api/flow-studio/preview?template=${encodeURIComponent(selectedFlowTemplate)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        frame.srcdoc = await res.text();
+      } catch (err) {
+        frame.srcdoc = `<div style='color:#98A7BD;padding:2rem;font-family:sans-serif;'>No se pudo cargar el preview (${err.message}).</div>`;
+      }
+    }
+
     async function downloadFlowHtml() {
       const title = document.getElementById("flowTitle").value || "flow_diagram";
-      const res = await fetch(`/api/flow-studio/preview?template=${selectedFlowTemplate}`);
+      const res = await apiFetchRaw(`/api/flow-studio/preview?template=${encodeURIComponent(selectedFlowTemplate)}`);
+      if (!res.ok) return;
       const html = await res.text();
       const blob = new Blob([html], { type: "text/html" });
       const a = document.createElement("a");
@@ -5296,7 +5334,7 @@
               </div>
               ${item.deliveryUrl ? `<div class="notif-meta" style="margin-top:0.25rem;"><a href="${item.deliveryUrl}" target="_blank" style="color:var(--info);">${item.deliveryUrl}</a></div>` : ""}
               <div class="notif-actions">
-                ${SESSION && SESSION.role === 'ADMIN' ? `
+                ${SESSION?.permissions?.canApprove ? `
                   <button class="btn btn-success btn-sm" onclick="approveItem('${item.assetId}')">Aprobar</button>
                   <button class="btn btn-danger btn-sm" onclick="rejectItem('${item.assetId}')">Rechazar</button>
                 ` : `
@@ -5316,15 +5354,18 @@
     async function approveItem(assetId) {
       if (!assetId) return;
       const comment = prompt("Comentario de aprobación (opcional):", "Aprobado por gobernanza");
+      if (comment === null) return; // Cancelar no aprueba
       try {
         const data = await apiFetch(`/api/assets/${assetId}/approve`, {
           method: "POST",
-          body: JSON.stringify({ comment: comment || "" })
+          body: JSON.stringify({ comment: comment.trim() })
         });
         if (data.success) {
           showToast(`Asset ${assetId} aprobado`, "success");
           document.getElementById(`notif-${assetId}`)?.remove();
           loadNotifications();
+        } else if (data.status !== 403 && data.status !== 401) {
+          showToast(`No se pudo aprobar: ${data.error || "error desconocido"}`, "error");
         }
       } catch (err) {
         showToast("Error: " + err.message, "error");
@@ -5333,15 +5374,22 @@
 
     async function rejectItem(assetId) {
       if (!assetId) return;
-      const reason = prompt("Motivo del rechazo:", "No cumple con mandamientos de marca");
+      const reason = prompt("Motivo del rechazo (obligatorio):", "");
+      if (reason === null) return; // Cancelar no rechaza
+      if (!reason.trim()) {
+        showToast("Indique el motivo del rechazo.", "error");
+        return;
+      }
       try {
         const data = await apiFetch(`/api/assets/${assetId}/reject`, {
           method: "POST",
-          body: JSON.stringify({ reason: reason || "" })
+          body: JSON.stringify({ reason: reason.trim() })
         });
         if (data.success) {
           showToast(`Asset ${assetId} rechazado`, "error");
           loadNotifications();
+        } else if (data.status !== 403 && data.status !== 401) {
+          showToast(`No se pudo rechazar: ${data.error || "error desconocido"}`, "error");
         }
       } catch (err) {
         showToast("Error: " + err.message, "error");
@@ -7273,9 +7321,8 @@
             reader.onloadend = async () => {
               const base64data = reader.result;
               try {
-                const response = await fetch("/api/media/convert-to-mp4", {
+                const response = await apiFetchRaw("/api/media/convert-to-mp4", {
                   method: "POST",
-                  headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ videoDataUrl: base64data, filename: title })
                 });
 

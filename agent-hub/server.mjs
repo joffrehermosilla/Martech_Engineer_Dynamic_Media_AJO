@@ -53,7 +53,52 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 import { renderFlowToHtml, DEFAULT_AEM_FLOW_MODEL, FLOW_TEMPLATES } from "../flow_studio/generator.mjs";
 import { flowTemplatesHandler, flowPreviewHandler, flowGenerateHandler } from "../flow_studio/routes.mjs";
-import { maskSecret, describeExecutionPolicy } from "./services/executionPolicy.mjs";
+import { maskSecret, describeExecutionPolicy, getExecutionMode } from "./services/executionPolicy.mjs";
+import crypto from "crypto";
+
+// ─── PROTECCIÓN DE RUTAS (Fase C1) ──────────────────────────────────────────
+// Toda ruta /api pasa por requireAuth, requireApiKey o el secreto del webhook,
+// salvo las de PUBLIC_API_ROUTES. test_security_routes.mjs lo comprueba.
+export const PUBLIC_API_ROUTES = [
+  "POST /api/auth/login",
+  "GET /api/auth/roles",
+  "GET /api/health",
+  "GET /api/system/mode"
+];
+
+/** requireAuth + un permiso del rol. Express acepta arrays de middlewares. */
+const withPermission = (flag) => [requireAuth, requirePermission(flag)];
+
+/** Exige canApprove solo cuando la petición aprueba o rechaza assets. */
+function requireApprovalWhen(isApprovalRequest) {
+  return function requireApprovalForAction(req, res, next) {
+    if (isApprovalRequest(req) && !req.session?.permissions?.canApprove) {
+      return res.status(403).json({
+        error: `Permiso denegado. Su rol '${req.session?.role}' no puede aprobar ni rechazar assets (canApprove).`
+      });
+    }
+    next();
+  };
+}
+
+/**
+ * Webhook entrante de Workfront: si WORKFRONT_WEBHOOK_SECRET está definido, el header
+ * X-Workfront-Webhook-Secret debe coincidir. Sin definir, solo se acepta en local y auto.
+ */
+export function requireWorkfrontWebhookSecret(req, res, next) {
+  const expected = process.env.WORKFRONT_WEBHOOK_SECRET || "";
+  if (!expected) {
+    if (["local", "auto"].includes(getExecutionMode())) return next();
+    return res.status(503).json({ error: "Webhook deshabilitado: falta WORKFRONT_WEBHOOK_SECRET en este modo." });
+  }
+  const received = String(req.headers["x-workfront-webhook-secret"] || "");
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: "Secreto del webhook de Workfront ausente o incorrecto." });
+  }
+  next();
+}
 
 // ─── STATIC ASSETS ─────────────────────────────────────────────────────────────
 // Serve DAM Craft job artifacts (images, metadata)
@@ -251,7 +296,9 @@ app.post("/api/assets/:assetId/approve", requireAuth, requirePermission("canAppr
 
 app.post("/api/assets/:assetId/reject", requireAuth, requirePermission("canApprove"), async (req, res) => {
   try {
-    const result = await rejectAsset(req.params.assetId, req.session.username, req.body.reason);
+    const reason = String(req.body?.reason || "").trim();
+    if (!reason) return res.status(400).json({ error: "El motivo del rechazo es obligatorio." });
+    const result = await rejectAsset(req.params.assetId, req.session.username, reason);
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -289,9 +336,9 @@ app.post("/api/connections/:connId/provision", requireAuth, requirePermission("c
 
 // ─── FLOW STUDIO ENDPOINTS ───────────────────────────────────────────────────
 
-app.get("/api/flow-studio/templates", flowTemplatesHandler);
-app.get("/api/flow-studio/preview", flowPreviewHandler);
-app.post("/api/flow-studio/generate", flowGenerateHandler);
+app.get("/api/flow-studio/templates", requireAuth, flowTemplatesHandler);
+app.get("/api/flow-studio/preview", requireAuth, flowPreviewHandler);
+app.post("/api/flow-studio/generate", withPermission("canEdit"), flowGenerateHandler);
 
 // ─── REST API ENDPOINTS ──────────────────────────────────────────────────────
 
@@ -312,7 +359,7 @@ app.get("/api/system/mode", (req, res) => {
   res.json({ ...getStorageStatus(), execution: describeExecutionPolicy() });
 });
 
-app.get("/api/system/env-status", (req, res) => {
+app.get("/api/system/env-status", withPermission("canManageRoles"), (req, res) => {
   const envLocalPath = path.resolve(__dirname, "../.env.local");
   const envPath = path.resolve(__dirname, "../.env");
   const hasEnvLocal = fs.existsSync(envLocalPath);
@@ -391,14 +438,14 @@ app.get("/api/system/env-status", (req, res) => {
   });
 });
 
-app.get("/api/providers", (req, res) => {
+app.get("/api/providers", withPermission("canCreatePolicies"), (req, res) => {
   res.json({
     providers: getProviderStatus(),
     timestamp: new Date()
   });
 });
 
-app.post("/api/governance/validate", async (req, res) => {
+app.post("/api/governance/validate", withPermission("canEdit"), async (req, res) => {
   const { initiativeId, intention, briefText, channel } = req.body;
   if (!initiativeId || !briefText) {
     return res.status(400).json({ error: "initiativeId and briefText are required." });
@@ -408,7 +455,7 @@ app.post("/api/governance/validate", async (req, res) => {
 });
 
 // ─── GOBERNANZA: GESTIÓN DE NUEVOS CASOS DE USO E INICIATIVAS BCP ───────────
-app.get("/api/governance/initiatives", async (req, res) => {
+app.get("/api/governance/initiatives", requireAuth, async (req, res) => {
   try {
     const db = await getDb();
     const initiatives = await db.collection("initiatives").find({}).toArray();
@@ -418,7 +465,7 @@ app.get("/api/governance/initiatives", async (req, res) => {
   }
 });
 
-app.post("/api/governance/initiatives", requireAuth, async (req, res) => {
+app.post("/api/governance/initiatives", withPermission("canCreatePolicies"), async (req, res) => {
   try {
     const db = await getDb();
     const { initiativeId, name, description, allowedChannels, intention, targetAudience } = req.body;
@@ -456,7 +503,7 @@ app.post("/api/governance/initiatives", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/catalog", async (req, res) => {
+app.get("/api/catalog", requireAuth, async (req, res) => {
   try {
     const db = await getDb();
     const filter = {};
@@ -470,7 +517,7 @@ app.get("/api/catalog", async (req, res) => {
   }
 });
 
-app.post("/api/catalog", requireAuth, async (req, res) => {
+app.post("/api/catalog", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const assetData = {
@@ -503,7 +550,7 @@ app.post("/api/catalog", requireAuth, async (req, res) => {
 
 
 // ─── BATCH ASSET UPLOAD (Fase 2 — Carga Masiva) ──────────────────────────────
-app.post("/api/catalog/batch-upload", requireAuth, async (req, res) => {
+app.post("/api/catalog/batch-upload", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const assets = Array.isArray(req.body.assets) ? req.body.assets : [req.body];
@@ -544,7 +591,7 @@ app.post("/api/catalog/batch-upload", requireAuth, async (req, res) => {
 });
 
 // ─── COMPOSITE ASSETS (Fase 2 — Traslape de Piezas Aprobadas) ───────────────
-app.post("/api/editor/composite", requireAuth, async (req, res) => {
+app.post("/api/editor/composite", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const {
@@ -652,18 +699,18 @@ app.post("/api/editor/composite", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/damcraft/edit", async (req, res) => {
+app.post("/api/damcraft/edit", withPermission("canEdit"), async (req, res) => {
   try {
-    const result = await executeDamCraftEdit(req.body);
+    const result = await executeDamCraftEdit({ ...req.body, actor: req.session.username });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post("/api/photocraft/edit", async (req, res) => {
+app.post("/api/photocraft/edit", withPermission("canEdit"), async (req, res) => {
   try {
-    const result = await executeDamCraftEdit(req.body);
+    const result = await executeDamCraftEdit({ ...req.body, actor: req.session.username });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -685,14 +732,14 @@ let activeWorkfrontStrategy = {
   updatedBy: "system"
 };
 
-app.get("/api/workfront/strategy", (req, res) => {
+app.get("/api/workfront/strategy", requireAuth, (req, res) => {
   res.json({
     success: true,
     strategyConfig: activeWorkfrontStrategy
   });
 });
 
-app.post("/api/workfront/strategy", requireAuth, (req, res) => {
+app.post("/api/workfront/strategy", withPermission("canManageRoles"), (req, res) => {
   const { strategy, scope } = req.body;
   if (strategy && ["WORKFRONT_DIRECT", "WORKFRONT_FUSION"].includes(strategy)) {
     activeWorkfrontStrategy.strategy = strategy;
@@ -701,7 +748,7 @@ app.post("/api/workfront/strategy", requireAuth, (req, res) => {
     activeWorkfrontStrategy.scope = { ...activeWorkfrontStrategy.scope, ...scope };
   }
   activeWorkfrontStrategy.updatedAt = new Date().toISOString();
-  activeWorkfrontStrategy.updatedBy = req.session?.username || "admin";
+  activeWorkfrontStrategy.updatedBy = req.session.username;
 
   res.json({
     success: true,
@@ -710,11 +757,12 @@ app.post("/api/workfront/strategy", requireAuth, (req, res) => {
   });
 });
 
-app.get("/api/workfront/metadata", (req, res) => {
+app.get("/api/workfront/metadata", requireAuth, (req, res) => {
   res.json(getWorkfrontMetadata());
 });
 
-app.post("/api/workfront/webhook", async (req, res) => {
+// Entrante desde Workfront (sin sesión): protegido con secreto compartido.
+app.post("/api/workfront/webhook", requireWorkfrontWebhookSecret, async (req, res) => {
   try {
     const result = await processWorkfrontWebhook(req.body, req.headers);
     res.json(result);
@@ -723,19 +771,23 @@ app.post("/api/workfront/webhook", async (req, res) => {
   }
 });
 
-app.post("/api/workfront/fusion/trigger", async (req, res) => {
+// APPROVE_ASSET cambia el estado de un asset a APPROVED: exige canApprove.
+app.post("/api/workfront/fusion/trigger",
+  withPermission("canEdit"),
+  requireApprovalWhen(req => req.body?.action === "APPROVE_ASSET"),
+  async (req, res) => {
   try {
-    const result = await executeFusionAction(req.body);
+    const result = await executeFusionAction({ ...req.body, actor: req.session.username });
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post("/api/workfront/fusion/send", requireAuth, async (req, res) => {
+app.post("/api/workfront/fusion/send", withPermission("canEdit"), async (req, res) => {
   try {
     const { data, webhookUrl, authUser, authPass } = req.body;
-    const actor = req.session?.username || "martech1";
+    const actor = req.session.username;
     const result = await sendToWorkfrontFusion(data || req.body, { webhookUrl, authUser, authPass, actor });
     res.json(result);
   } catch (err) {
@@ -743,7 +795,7 @@ app.post("/api/workfront/fusion/send", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/workfront/events", async (req, res) => {
+app.get("/api/workfront/events", requireAuth, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit, 10) || 30;
     const data = await getRecentWorkfrontEvents(limit);
@@ -753,14 +805,23 @@ app.get("/api/workfront/events", async (req, res) => {
   }
 });
 
-app.post("/api/workfront/simulate-event", requireAuth, async (req, res) => {
+// Un evento de aprobación con documentId cambia el estado del asset: exige canApprove.
+const isSimulatedApproval = (req) => {
+  const type = String(req.body?.type || "document.approval");
+  return Boolean(req.body?.documentId) && /approval|proof|document\.update/.test(type);
+};
+
+app.post("/api/workfront/simulate-event",
+  withPermission("canEdit"),
+  requireApprovalWhen(isSimulatedApproval),
+  async (req, res) => {
   try {
     const { type = "document.approval", documentId, status = "APPROVED", comment } = req.body;
     const simulatedPayload = {
       eventType: type,
       documentId,
       status,
-      actor: req.session?.username ? `${req.session.username}@viabcp.com` : "approver.workfront@viabcp.com",
+      actor: `${req.session.username}@viabcp.com`,
       comment: comment || `Aprobación simulada desde DAM Craft para activo ${documentId}`,
       timestamp: new Date().toISOString()
     };
@@ -772,7 +833,7 @@ app.post("/api/workfront/simulate-event", requireAuth, async (req, res) => {
 });
 
 // Sincronización Bidireccional & Jerárquica Atlas <-> Workfront
-app.post("/api/workfront/sync-atlas", requireAuth, async (req, res) => {
+app.post("/api/workfront/sync-atlas", withPermission("canCreatePolicies"), async (req, res) => {
   try {
     const result = await syncAtlasAndWorkfront(req.body || {});
     res.json(result);
@@ -783,7 +844,7 @@ app.post("/api/workfront/sync-atlas", requireAuth, async (req, res) => {
 
 // ─── META WHATSAPP CLOUD API ENDPOINTS ──────────────────────────────────────────
 
-app.get("/api/whatsapp/templates", async (req, res) => {
+app.get("/api/whatsapp/templates", requireAuth, async (req, res) => {
   try {
     const templates = await getWhatsAppTemplates();
     res.json({ success: true, templates });
@@ -792,7 +853,7 @@ app.get("/api/whatsapp/templates", async (req, res) => {
   }
 });
 
-app.post("/api/whatsapp/templates", requireAuth, async (req, res) => {
+app.post("/api/whatsapp/templates", withPermission("canEdit"), async (req, res) => {
   try {
     const result = await saveWhatsAppTemplate(req.body);
     res.json(result);
@@ -801,7 +862,7 @@ app.post("/api/whatsapp/templates", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/whatsapp/simulate-send", async (req, res) => {
+app.post("/api/whatsapp/simulate-send", withPermission("canEdit"), async (req, res) => {
   try {
     const result = await simulateWhatsAppSend(req.body);
     res.json(result);
@@ -812,7 +873,7 @@ app.post("/api/whatsapp/simulate-send", async (req, res) => {
 
 // ─── ADOBE JOURNEY OPTIMIZER (AJO) IN-APP / IN-WEB ENDPOINTS ─────────────────
 
-app.get("/api/ajo/inapp-templates", async (req, res) => {
+app.get("/api/ajo/inapp-templates", requireAuth, async (req, res) => {
   try {
     const templates = await getInAppTemplates();
     res.json({ success: true, templates });
@@ -821,7 +882,7 @@ app.get("/api/ajo/inapp-templates", async (req, res) => {
   }
 });
 
-app.post("/api/ajo/inapp-templates", requireAuth, async (req, res) => {
+app.post("/api/ajo/inapp-templates", withPermission("canEdit"), async (req, res) => {
   try {
     const result = await saveInAppTemplate(req.body);
     res.json(result);
@@ -830,7 +891,7 @@ app.post("/api/ajo/inapp-templates", requireAuth, async (req, res) => {
   }
 });
 
-app.post("/api/ajo/simulate-inapp", async (req, res) => {
+app.post("/api/ajo/simulate-inapp", withPermission("canEdit"), async (req, res) => {
   try {
     const result = await simulateInAppProposition(req.body);
     res.json(result);
@@ -841,7 +902,7 @@ app.post("/api/ajo/simulate-inapp", async (req, res) => {
 
 // ─── ADOBE FIREFLY & MICROSOFT COPILOT MCP ENDPOINTS ─────────────────────────
 
-app.post("/api/ai/firefly/generate", async (req, res) => {
+app.post("/api/ai/firefly/generate", withPermission("canEdit"), async (req, res) => {
   try {
     const { prompt, aspectRatio, numVariations } = req.body;
     if (!prompt) return res.status(400).json({ error: "El prompt es obligatorio." });
@@ -852,7 +913,7 @@ app.post("/api/ai/firefly/generate", async (req, res) => {
   }
 });
 
-app.post("/api/ai/copilot/listen", async (req, res) => {
+app.post("/api/ai/copilot/listen", withPermission("canEdit"), async (req, res) => {
   try {
     const { query, context } = req.body;
     if (!query) return res.status(400).json({ error: "La consulta para Copilot es requerida." });
@@ -865,7 +926,7 @@ app.post("/api/ai/copilot/listen", async (req, res) => {
 
 // ─── CDP PROFILES & CUSTOMER DATA ENDPOINT ────────────────────────────────────
 
-app.get("/api/cdp/profiles", (req, res) => {
+app.get("/api/cdp/profiles", withPermission("canSeeAllAssets"), (req, res) => {
   res.json({
     success: true,
     profiles: [
@@ -915,7 +976,7 @@ app.get("/api/cdp/profiles", (req, res) => {
 
 // ─── CONVERSIÓN & DESCARGA REAL DE VIDEO .MP4 ──────────────────────────────────
 
-app.post("/api/media/convert-to-mp4", express.json({ limit: "50mb" }), async (req, res) => {
+app.post("/api/media/convert-to-mp4", withPermission("canEdit"), async (req, res) => {
   try {
     const { videoDataUrl, filename = "BCP_Animacion" } = req.body;
     if (!videoDataUrl) return res.status(400).json({ error: "videoDataUrl es requerido." });
@@ -941,24 +1002,24 @@ app.post("/api/media/convert-to-mp4", express.json({ limit: "50mb" }), async (re
 
 // ─── ASSET EDITOR DOMAIN ENDPOINTS (Fase 2) ──────────────────────────────────
 
-app.get("/api/editor/presets", (req, res) => {
+app.get("/api/editor/presets", requireAuth, (req, res) => {
   res.json({
     supportedFormats: SUPPORTED_FORMATS,
     aspectRatios: BCP_ASPECT_RATIOS
   });
 });
 
-app.post("/api/editor/transform", async (req, res) => {
+app.post("/api/editor/transform", withPermission("canEdit"), async (req, res) => {
   try {
-    const actor = req.session?.username || req.body.actor || "web-user";
-    const result = await executeAssetTransform({ ...req.body, actor });
+    // El actor sale siempre de la sesión: un `actor` en el body se ignora.
+    const result = await executeAssetTransform({ ...req.body, actor: req.session.username });
     res.json(result);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
 
-app.get("/api/editor/assets/:assetId/versions", async (req, res) => {
+app.get("/api/editor/assets/:assetId/versions", requireAuth, async (req, res) => {
   try {
     const result = await listAssetVersions(req.params.assetId);
     res.json(result);
@@ -967,7 +1028,7 @@ app.get("/api/editor/assets/:assetId/versions", async (req, res) => {
   }
 });
 
-app.get("/api/editor/assets/:assetId", async (req, res) => {
+app.get("/api/editor/assets/:assetId", requireAuth, async (req, res) => {
   try {
     const result = await getAssetDetails(req.params.assetId);
     res.json(result);
@@ -976,25 +1037,25 @@ app.get("/api/editor/assets/:assetId", async (req, res) => {
   }
 });
 
-app.post("/api/places/enrich", async (req, res) => {
+app.post("/api/places/enrich", withPermission("canEdit"), async (req, res) => {
   const { locationQuery, eventType } = req.body;
   const result = await getGeographicContext(locationQuery, eventType);
   res.json(result);
 });
 
-app.get("/api/places/seasonality", (req, res) => {
+app.get("/api/places/seasonality", requireAuth, (req, res) => {
   const { region, season, useCase } = req.query;
   const result = getRegionalSeasonalityProposal(region, season, useCase);
   res.json(result);
 });
 
-app.post("/api/places/seasonality", (req, res) => {
+app.post("/api/places/seasonality", requireAuth, (req, res) => {
   const { region, season, useCase } = req.body;
   const result = getRegionalSeasonalityProposal(region, season, useCase);
   res.json(result);
 });
 
-app.post("/api/generate-brief", async (req, res) => {
+app.post("/api/generate-brief", withPermission("canEdit"), async (req, res) => {
   const { prompt, systemInstruction } = req.body;
   if (!prompt) return res.status(400).json({ error: "prompt is required." });
   const result = await executePromptWithFallback(prompt, systemInstruction);
@@ -1064,7 +1125,7 @@ app.get("/api/flow-studio/saved-flows", requireAuth, async (req, res) => {
  * Body: { flowId?, templateKey, title, nodeEdits, approvalStatus, tags }
  * nodeEdits: { nodeId: { title, subtitle, summary, inputs, outputs, rules, imageUrl, approvalStatus } }
  */
-app.post("/api/flow-studio/saved-flows", requireAuth, async (req, res) => {
+app.post("/api/flow-studio/saved-flows", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const {
@@ -1127,7 +1188,7 @@ app.post("/api/flow-studio/saved-flows", requireAuth, async (req, res) => {
  * PUT /api/flow-studio/saved-flows/:flowId
  * Actualiza campos específicos de un flujo guardado (patch parcial).
  */
-app.put("/api/flow-studio/saved-flows/:flowId", requireAuth, async (req, res) => {
+app.put("/api/flow-studio/saved-flows/:flowId", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const { flowId } = req.params;
@@ -1185,7 +1246,7 @@ app.delete("/api/flow-studio/saved-flows/:flowId",
  * Genera el HTML completo del flujo con los nodeEdits y approvalStatus embebidos.
  * Devuelve el HTML como text/html descargable.
  */
-app.post("/api/flow-studio/saved-flows/:flowId/export", requireAuth, async (req, res) => {
+app.post("/api/flow-studio/saved-flows/:flowId/export", withPermission("canEdit"), async (req, res) => {
   try {
     const db = await getDb();
     const { flowId } = req.params;
@@ -1229,7 +1290,11 @@ app.get("/", (req, res) => {
   res.sendFile(path.resolve(__dirname, "public/index.html"));
 });
 
-app.listen(PORT, () => {
+export { app };
+
+// Solo escucha si se ejecuta directo (`npm start`); los tests importan `app`.
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) app.listen(PORT, () => {
   console.log(`================================================================`);
   console.log(`🚀 MARTECH ENGINEER DYNAMIC MEDIA AJO - AGENT HUB v2.0 RUNNING`);
   console.log(`📡 Dashboard URL:    http://localhost:${PORT}`);

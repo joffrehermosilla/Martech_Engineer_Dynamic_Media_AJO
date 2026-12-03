@@ -309,7 +309,7 @@
           <button class="btn btn-orange" style="height:32px; font-size:12px;" onclick="saveFlowToAtlas()">💾 Guardar en Atlas</button>
         </div>
       </div>
-      <iframe id="diagramFrame" src="/api/flow-studio/preview?template=AEM_DYNAMIC_MEDIA_E2E"></iframe>
+      <iframe id="diagramFrame" title="Preview del flujo"></iframe>
     </div>
   </div>
 
@@ -364,9 +364,40 @@
     let selectedTemplate = "AEM_DYNAMIC_MEDIA_E2E";
     let activeFlowModel = null;
 
+    // En el Agent Hub (:3000/flow_studio) las rutas de Flow Studio exigen sesión: se envía el
+    // token del Hub (localStorage "dam_token"). En el servidor independiente (:3002) no hace falta.
+    function authFetch(url, options = {}) {
+      const token = localStorage.getItem("dam_token");
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      return fetch(url, { ...options, headers });
+    }
+
+    function sessionMessage(status) {
+      return status === 401
+        ? "Inicie sesión en el Agent Hub y vuelva a abrir Flow Studio."
+        : status === 403 ? "Su rol no tiene permiso para esta acción." : `Error HTTP ${status}`;
+    }
+
+    async function fetchPreviewHtml(templateKey) {
+      const res = await authFetch(`/api/flow-studio/preview?template=${encodeURIComponent(templateKey)}`);
+      if (!res.ok) throw new Error(sessionMessage(res.status));
+      return res.text();
+    }
+
+    async function showPreview(templateKey) {
+      const iframe = document.getElementById("diagramFrame");
+      try {
+        iframe.srcdoc = await fetchPreviewHtml(templateKey);
+      } catch (err) {
+        iframe.srcdoc = `<div style='color:#98A7BD;padding:2rem;font-family:sans-serif;background:#0B0D12;height:100vh;'>${err.message}</div>`;
+      }
+    }
+
     async function loadTemplates() {
       try {
-        const res = await fetch("/api/flow-studio/templates");
+        const res = await authFetch("/api/flow-studio/templates");
+        if (!res.ok) throw new Error(sessionMessage(res.status));
         const data = await res.json();
         Object.assign(TEMPLATES, data.templates || {});
         renderTemplateList();
@@ -407,8 +438,7 @@
       document.getElementById("diagramTitle").value = titles[key] || t?.label || "";
 
       // Reemplazar inmediatamente las columnas, infografía y diagrama en el iframe
-      const iframe = document.getElementById("diagramFrame");
-      iframe.src = `/api/flow-studio/preview?template=${key}&t=${Date.now()}`;
+      showPreview(key);
       activeFlowModel = t?.model ? JSON.parse(JSON.stringify(t.model)) : null;
     }
 
@@ -423,11 +453,11 @@
       </div>`;
 
       try {
-        const res = await fetch("/api/flow-studio/generate", {
+        const res = await authFetch("/api/flow-studio/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ title, prompt, template: selectedTemplate })
         });
+        if (!res.ok) throw new Error(sessionMessage(res.status));
         const html = await res.text();
         iframe.srcdoc = html;
         document.getElementById("currentTemplate").textContent = `${title}`;
@@ -437,18 +467,22 @@
     }
 
     function reloadPreview() {
-      const iframe = document.getElementById("diagramFrame");
-      iframe.src = `/api/flow-studio/preview?template=${selectedTemplate}&t=${Date.now()}`;
+      showPreview(selectedTemplate);
     }
 
-    function openInNewTab() {
-      window.open(`/api/flow-studio/preview?template=${selectedTemplate}`, "_blank");
+    async function openInNewTab() {
+      try {
+        const html = await fetchPreviewHtml(selectedTemplate);
+        window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener");
+      } catch (err) {
+        alert(err.message);
+      }
     }
 
     async function downloadCurrentHtml() {
       const title = document.getElementById("diagramTitle").value;
-      const res = await fetch(`/api/flow-studio/preview?template=${selectedTemplate}`);
-      const html = await res.text();
+      let html;
+      try { html = await fetchPreviewHtml(selectedTemplate); } catch (err) { alert(err.message); return; }
       const blob = new Blob([html], { type: "text/html" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -695,15 +729,15 @@
       </div>`;
 
       try {
-        const res = await fetch("/api/flow-studio/generate", {
+        const res = await authFetch("/api/flow-studio/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title,
             prompt: document.getElementById("promptInput").value,
             customModel
           })
         });
+        if (!res.ok) throw new Error(sessionMessage(res.status));
         const html = await res.text();
         iframe.srcdoc = html;
         document.getElementById("currentTemplate").textContent = `Personalizado: ${title}`;
@@ -714,6 +748,7 @@
 
     // Init
     loadTemplates();
+    showPreview(selectedTemplate);
   </script>
 </body>
 </html>

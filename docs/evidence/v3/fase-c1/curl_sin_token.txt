@@ -1,0 +1,11 @@
+# curl sin token contra el Hub en local (puerto 3100), 2026-12-03T20:21:31Z
+401  POST /api/damcraft/edit
+401  POST /api/editor/transform
+401  POST /api/generate-brief
+401  GET /api/providers
+401  GET /api/system/env-status
+401  GET /api/cdp/profiles
+401  POST /api/workfront/fusion/trigger
+401  GET /api/flow-studio/preview
+200  GET /api/health
+200  GET /api/system/mode
