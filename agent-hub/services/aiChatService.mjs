@@ -232,7 +232,7 @@ async function runImageRequest(session, prompt) {
   const images = r.images?.length ? r.images : (r.imageUrl ? [{ url: r.imageUrl }] : []);
   let reply;
   if (r.mode === INTEGRATION_MODES.REAL) reply = "Imagen generada con Firefly.";
-  else if (r.mode === INTEGRATION_MODES.SIMULATED) reply = `Vista previa simulada: Firefly no se llamó. ${r.notice || ""}`.trim();
+  else if (r.mode === INTEGRATION_MODES.SIMULATED) reply = r.notice || "Vista previa simulada: Firefly no se llamó.";
   else reply = `Firefly no está disponible: ${r.notice || r.error || "sin detalle"}.`;
   return {
     reply,

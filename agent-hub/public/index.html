@@ -1706,6 +1706,52 @@
       .field-tooltip-bubble { transition: none; }
     }
 
+    /* ── Asistente IA por vista (Fase C2) ── */
+    #aiChatLauncher {
+      position: fixed; right: 24px; bottom: 24px; z-index: 900;
+      padding: 10px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border-glow);
+      background: var(--surface-2); color: var(--ink-1); font: 600 14px var(--font-ui); cursor: pointer;
+    }
+    #aiChatLauncher:hover { border-color: var(--info); }
+    #aiChatLauncher:focus-visible, #aiChatPanel :focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+    #aiChatPanel {
+      position: fixed; right: 24px; bottom: 24px; z-index: 901;
+      width: min(400px, calc(100vw - 32px)); height: min(560px, calc(100vh - 48px));
+      display: flex; flex-direction: column; gap: 10px; padding: 14px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45); color: var(--ink-1); font-family: var(--font-ui);
+    }
+    #aiChatPanel[hidden], #aiChatLauncher[hidden] { display: none; }
+    .aic-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .aic-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .aic-meta { margin: 2px 0 0; font: 500 11px var(--font-mono); color: var(--ink-2); }
+    .aic-icon-btn { background: none; border: 0; color: var(--ink-2); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+    .aic-icon-btn:hover { color: var(--ink-1); }
+    .aic-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .aic-actions button {
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--ink-1); font: 500 12px var(--font-ui); cursor: pointer;
+    }
+    .aic-actions button:hover { border-color: var(--info); }
+    .aic-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+    .aic-msg { padding: 8px 10px; border-radius: var(--radius-sm); font-size: 13px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .aic-msg--user { align-self: flex-end; max-width: 85%; background: rgba(0, 132, 255, 0.16); border: 1px solid var(--border-glow); }
+    .aic-msg--assistant { align-self: flex-start; max-width: 92%; background: var(--surface-2); border: 1px solid var(--border); }
+    .aic-msg--system { align-self: center; color: var(--ink-2); font-size: 12px; }
+    .aic-msg--error { align-self: stretch; color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.4); }
+    .aic-tag { display: block; margin-top: 6px; font: 500 11px var(--font-mono); color: var(--ink-2); }
+    .aic-mode-real { color: var(--success); } .aic-mode-simulated { color: var(--warning); } .aic-mode-unavailable { color: var(--danger); }
+    .aic-proposal { margin-top: 8px; padding: 8px; border: 1px dashed var(--bcp-orange); border-radius: var(--radius-sm); }
+    .aic-proposal pre { margin: 6px 0; font: 11px var(--font-mono); color: var(--ink-2); white-space: pre-wrap; max-height: 120px; overflow: auto; }
+    .aic-proposal .aic-row { display: flex; gap: 6px; }
+    .aic-msg img { display: block; max-width: 100%; margin-top: 6px; border-radius: var(--radius-sm); }
+    .aic-form { display: flex; gap: 6px; align-items: flex-end; }
+    .aic-form textarea {
+      flex: 1; resize: none; padding: 8px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--ink-1); font: 13px var(--font-ui);
+    }
+    .aic-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
   </style>
 </head>
 <body>
@@ -4039,6 +4085,26 @@
   <!-- Toast -->
   <div id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Asistente IA por vista (Fase C2). Se muestra tras el login. -->
+  <button id="aiChatLauncher" type="button" aria-expanded="false" aria-controls="aiChatPanel" hidden>Asistente IA</button>
+  <aside id="aiChatPanel" aria-labelledby="aiChatTitle" hidden>
+    <header class="aic-head">
+      <div>
+        <h2 id="aiChatTitle">Asistente IA</h2>
+        <p id="aiChatView" class="aic-meta">Vista sin seleccionar</p>
+        <p id="aiChatStatus" class="aic-meta">Proveedor y modo: tras la primera respuesta</p>
+      </div>
+      <button id="aiChatClose" type="button" class="aic-icon-btn" aria-label="Cerrar el asistente">×</button>
+    </header>
+    <div id="aiChatActions" class="aic-actions" aria-label="Acciones rápidas"></div>
+    <div id="aiChatLog" class="aic-log" role="log" aria-live="polite" aria-relevant="additions"></div>
+    <form id="aiChatForm" class="aic-form">
+      <label for="aiChatInput" class="aic-sr">Mensaje para el asistente</label>
+      <textarea id="aiChatInput" rows="2" maxlength="2000" placeholder="Escribe tu pregunta. Enter envía; Mayús+Enter, nueva línea."></textarea>
+      <button id="aiChatSend" type="submit" class="btn btn-sm">Enviar</button>
+    </form>
+  </aside>
+
   <script>
     // ═══════════════════════════════════════════════════
     // STATE
@@ -4342,6 +4408,8 @@
       if (roleTabs.includes("connections")) { loadConnections(); loadEnvStatus(); }
       if (roleTabs.includes("workfront") || roleTabs.includes("connections")) loadWfStrategy();
 
+      document.getElementById("aiChatLauncher").hidden = false;
+
       // Activate first visible tab
       const firstVisibleTab = document.querySelector(".tab-btn:not([style*='none'])");
       if (firstVisibleTab) {
@@ -4469,6 +4537,164 @@
     // ═══════════════════════════════════════════════════
     // TABS
     // ═══════════════════════════════════════════════════
+    // ═══════════════════════════════════════════════════
+    // ASISTENTE IA POR VISTA (Fase C2)
+    // El servidor arma el contexto y decide proveedor; aquí solo se pinta con textContent.
+    // ═══════════════════════════════════════════════════
+    const AI_CHAT = { view: null, busy: false };
+    const AI_MODE_LABELS = { real: "REAL", simulated: "SIMULADO", unavailable: "NO DISPONIBLE" };
+
+    function aiChatEl(tag, className, text) {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function aiChatAppend(node) {
+      const log = document.getElementById("aiChatLog");
+      log.appendChild(node);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function aiChatSystem(text, isError = false) {
+      aiChatAppend(aiChatEl("div", `aic-msg ${isError ? "aic-msg--error" : "aic-msg--system"}`, text));
+    }
+
+    function aiChatSetStatus(provider, model, mode) {
+      const label = AI_MODE_LABELS[mode] || mode || "sin datos";
+      document.getElementById("aiChatStatus").textContent =
+        `Proveedor: ${provider || "sin datos"}${model ? ` (${model})` : ""} · Modo: ${label}`;
+    }
+
+    /** Contexto mínimo que el cliente aporta: solo identificadores; el servidor lee el resto. */
+    function aiChatClientContext() {
+      const ctx = {};
+      if (AI_CHAT.view === "workfront") {
+        const assetId = document.getElementById("wfApprovalAssetSelect")?.value;
+        if (assetId) ctx.assetId = String(assetId);
+      }
+      if (AI_CHAT.view === "governance") {
+        const initiativeId = document.getElementById("govInitiativeId")?.value;
+        if (initiativeId) ctx.initiativeId = String(initiativeId);
+      }
+      return ctx;
+    }
+
+    async function aiChatSetView(tabId) {
+      AI_CHAT.view = tabId;
+      const tabBtn = document.querySelector(`[data-tab="${tabId}"]`);
+      document.getElementById("aiChatView").textContent = `Vista: ${tabBtn?.textContent.trim() || tabId}`;
+      const box = document.getElementById("aiChatActions");
+      box.replaceChildren();
+      if (!currentToken) return;
+      const data = await apiFetch(`/api/ai/chat/actions?view=${encodeURIComponent(tabId)}`);
+      if (AI_CHAT.view !== tabId || !data.success) return;
+      for (const action of data.quickActions || []) {
+        const b = aiChatEl("button", "", action.label);
+        b.type = "button";
+        if (action.needsMessage) b.title = "Usa el texto escrito en el mensaje";
+        b.addEventListener("click", () => aiChatSend({ quickAction: action.id, needsMessage: action.needsMessage, label: action.label }));
+        box.appendChild(b);
+      }
+      if (data.textProvider === "local") {
+        aiChatSetStatus("local", null, "simulated");
+      }
+    }
+
+    function aiChatRenderReply(data) {
+      const msg = aiChatEl("div", "aic-msg aic-msg--assistant", data.reply || "(sin texto)");
+      for (const img of data.images || []) {
+        const url = String(img.url || "");
+        if (url.startsWith("data:image/") || url.startsWith("https://")) {
+          const el = document.createElement("img");
+          el.src = url;
+          el.alt = "Imagen generada";
+          msg.appendChild(el);
+        }
+      }
+      const tag = aiChatEl("span", "aic-tag");
+      tag.append(`${data.provider || "?"}${data.model ? ` · ${data.model}` : ""} · `);
+      tag.appendChild(aiChatEl("span", `aic-mode-${data.mode}`, AI_MODE_LABELS[data.mode] || data.mode || "?"));
+      msg.appendChild(tag);
+      if (data.proposal) msg.appendChild(aiChatProposalCard(data.proposal));
+      aiChatAppend(msg);
+      aiChatSetStatus(data.provider, data.model, data.mode);
+    }
+
+    function aiChatProposalCard(p) {
+      const card = aiChatEl("div", "aic-proposal");
+      card.appendChild(aiChatEl("strong", "", `Herramienta propuesta: ${p.name}`));
+      card.appendChild(aiChatEl("div", "aic-meta", p.description || ""));
+      card.appendChild(aiChatEl("pre", "", JSON.stringify(p.arguments, null, 2)));
+      const row = aiChatEl("div", "aic-row");
+      const run = aiChatEl("button", "btn btn-sm btn-orange", "Ejecutar");
+      const skip = aiChatEl("button", "btn btn-sm", "Descartar");
+      run.type = skip.type = "button";
+      run.addEventListener("click", async () => {
+        run.disabled = skip.disabled = true;
+        const res = await apiFetch("/api/ai/chat/tool-confirm", { method: "POST", body: JSON.stringify({ proposalId: p.id }) });
+        if (res.status === 401 || res.status === 403) return;
+        if (res.error && res.success === false && !res.tool) { aiChatSystem(res.error, true); return; }
+        const summary = JSON.stringify(res.result ?? res, null, 2);
+        aiChatAppend(aiChatEl("div", "aic-msg aic-msg--assistant",
+          `${res.success ? "Ejecutada" : "Falló"}: ${res.tool}\n${summary.length > 1200 ? summary.slice(0, 1200) + "\n…" : summary}`));
+      });
+      skip.addEventListener("click", () => { card.remove(); aiChatSystem("Propuesta descartada. No se ejecutó nada."); });
+      row.append(run, skip);
+      card.appendChild(row);
+      return card;
+    }
+
+    async function aiChatSend({ quickAction = null, needsMessage = false, label = "" } = {}) {
+      if (AI_CHAT.busy || !AI_CHAT.view) return;
+      const input = document.getElementById("aiChatInput");
+      const message = input.value.trim();
+      if (!message && (!quickAction || needsMessage)) {
+        aiChatSystem(quickAction ? `"${label}" usa el texto del mensaje: escríbelo primero.` : "Escribe un mensaje.");
+        input.focus();
+        return;
+      }
+      AI_CHAT.busy = true;
+      document.getElementById("aiChatSend").disabled = true;
+      aiChatAppend(aiChatEl("div", "aic-msg aic-msg--user", quickAction ? `▸ ${label}${message ? `\n${message}` : ""}` : message));
+      input.value = "";
+      try {
+        const data = await apiFetch("/api/ai/chat", {
+          method: "POST",
+          body: JSON.stringify({ message, view: AI_CHAT.view, context: aiChatClientContext(), quickAction })
+        });
+        if (data.status === 401 || data.status === 403) return;
+        if (!data.success) { aiChatSystem(data.error || "El asistente no respondió.", true); return; }
+        aiChatRenderReply(data);
+      } catch (err) {
+        aiChatSystem(`Error de red: ${err.message}`, true);
+      } finally {
+        AI_CHAT.busy = false;
+        document.getElementById("aiChatSend").disabled = false;
+      }
+    }
+
+    function aiChatToggle(open) {
+      const panel = document.getElementById("aiChatPanel");
+      const launcher = document.getElementById("aiChatLauncher");
+      panel.hidden = !open;
+      launcher.hidden = open;
+      launcher.setAttribute("aria-expanded", String(open));
+      if (open) document.getElementById("aiChatInput").focus();
+      else launcher.focus();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("aiChatLauncher").addEventListener("click", () => aiChatToggle(true));
+      document.getElementById("aiChatClose").addEventListener("click", () => aiChatToggle(false));
+      document.getElementById("aiChatPanel").addEventListener("keydown", e => { if (e.key === "Escape") aiChatToggle(false); });
+      document.getElementById("aiChatForm").addEventListener("submit", e => { e.preventDefault(); aiChatSend(); });
+      document.getElementById("aiChatInput").addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); aiChatSend(); }
+      });
+    });
+
     function switchTab(tabId, btnEl) {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
       if (btnEl) btnEl.classList.add("active");
@@ -4483,6 +4709,9 @@
       });
       const sec = document.getElementById(`tab-${tabId}`);
       if (sec) { sec.classList.add("active"); sec.style.display = "block"; }
+
+      // Antes de las cargas diferidas: initCompositor() lanza y cortaría el resto
+      aiChatSetView(tabId);
 
       // Lazy loads on tab switch
       if (tabId === "providers") loadProviders();
