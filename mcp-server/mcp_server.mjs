@@ -4,12 +4,16 @@ import { validateAssetRequest, registerAssetInCatalog, getDb } from "../agent-hu
 import { getGeographicContext } from "../agent-hub/services/placesService.mjs";
 import { executePromptWithFallback, getProviderStatus } from "../agent-hub/services/providerRouter.mjs";
 import { processWorkfrontWebhook, executeFusionAction, sendToWorkfrontFusion } from "../agent-hub/services/workfrontService.mjs";
+import { INTEGRATION_MODES } from "../agent-hub/services/executionPolicy.mjs";
+
+const PROTOCOL_VERSION = "2024-11-05";
+const SERVER_INFO = { name: "martech-engineer-dynamic-media-ajo", version: "3.0.0" };
 
 /**
  * Model Context Protocol (MCP) Server for Martech Engineer Dynamic Media AJO
  * Standard JSON-RPC 2.0 tool definitions for AI agents.
  */
-const TOOLS = [
+export const TOOLS = [
   {
     name: "damcraft_edit_asset",
     description: "Applies image transformations (crop, resize, watermark, composite layers, format conversion) using the DAM Craft engine.",
@@ -187,7 +191,7 @@ const TOOLS = [
 ];
 
 // Dispatch tool execution
-async function handleCallTool(name, args) {
+export async function handleCallTool(name, args) {
   switch (name) {
     case "damcraft_edit_asset":
       return await executeDamCraftEdit(args);
@@ -215,19 +219,32 @@ async function handleCallTool(name, args) {
       });
 
     case "workfront_fusion_trigger":
+      // executeFusionAction lee `parameters`; antes se enviaba `payload` y se perdía.
       return await executeFusionAction({
         action: args.action,
         scenarioId: args.scenarioId || "SCENARIO_PHASE2_ALTERNATE",
-        payload: args.payload
+        parameters: args.payload || {},
+        actor: "MCP_AGENT"
       });
 
     case "aem_asset_governance_check":
       return await validateAssetRequest(args.initiativeId, args.intention, args.briefText, args.channel);
 
     case "aem_asset_publish_delivery": {
-      const deliveryHost = process.env.DYNAMIC_MEDIA_DELIVERY_HOST || "delivery-p187030-e1959235.adobeaemcloud.com";
+      // No hay integración con AEM: solo se compone la URL de entrega y se registra en el catálogo.
+      const deliveryHost = process.env.DYNAMIC_MEDIA_DELIVERY_HOST;
+      if (!deliveryHost) {
+        return {
+          success: false,
+          mode: INTEGRATION_MODES.UNAVAILABLE,
+          assetId: args.assetId,
+          deliveryUrl: null,
+          status: "NOT_PUBLISHED",
+          error: "DYNAMIC_MEDIA_DELIVERY_HOST no está configurado"
+        };
+      }
       const deliveryUrl = `https://${deliveryHost}/adobe/assets/urn:aaid:aem:${args.assetId}/as/${encodeURIComponent(args.title)}.${args.deliveryFormat || "png"}`;
-      
+
       await registerAssetInCatalog({
         assetId: args.assetId,
         initiativeId: args.initiativeId,
@@ -241,10 +258,13 @@ async function handleCallTool(name, args) {
 
       return {
         success: true,
+        mode: INTEGRATION_MODES.SIMULATED,
         assetId: args.assetId,
         deliveryUrl: deliveryUrl,
-        mimeVerified: true,
-        status: "PUBLISHED_DYNAMIC_MEDIA"
+        mimeVerified: false,
+        published: false,
+        status: "DELIVERY_URL_COMPOSED",
+        notice: "URL compuesta sin llamar a AEM ni a Dynamic Media; no confirma que el asset esté publicado."
       };
     }
 
@@ -295,45 +315,82 @@ async function handleCallTool(name, args) {
     }
 
     case "mcp_fusion_dispatch":
-      return await sendToWorkfrontFusion(args.data, { webhookUrl: args.webhookUrl, actor: "MCP_AGENT" });
+      return await sendToWorkfrontFusion({ action: args.action, ...(args.data || {}) }, { webhookUrl: args.webhookUrl, actor: "MCP_AGENT" });
 
     default:
       throw new Error(`Tool '${name}' not found.`);
   }
 }
 
-// JSON-RPC stdio loop for MCP clients
+function send(message) {
+  process.stdout.write(JSON.stringify(message) + "\n");
+}
+
+/**
+ * Procesa un mensaje JSON-RPC 2.0. Devuelve la respuesta, o null para notificaciones.
+ * Exportado para poder validarlo sin lanzar el proceso.
+ */
+export async function handleJsonRpcMessage(request) {
+  const { id, method, params } = request || {};
+  const isNotification = id === undefined || id === null;
+
+  if (method === "initialize") {
+    return { jsonrpc: "2.0", id, result: { protocolVersion: params?.protocolVersion || PROTOCOL_VERSION, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO } };
+  }
+  if (method === "notifications/initialized" || (isNotification && method?.startsWith("notifications/"))) {
+    return null;
+  }
+  if (method === "ping") {
+    return { jsonrpc: "2.0", id, result: {} };
+  }
+  if (method === "tools/list") {
+    return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+  }
+  if (method === "tools/call") {
+    const name = params?.name;
+    if (!TOOLS.some(t => t.name === name)) {
+      return { jsonrpc: "2.0", id, error: { code: -32602, message: `Tool '${name}' not found` } };
+    }
+    try {
+      const result = await handleCallTool(name, params.arguments || {});
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          isError: result?.success === false
+        }
+      };
+    } catch (err) {
+      // Error de la tool: se informa en el resultado, no como error de protocolo.
+      return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: `Error: ${err.message}` }], isError: true } };
+    }
+  }
+  if (isNotification) return null;
+  return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method '${method}' not found` } };
+}
+
+// JSON-RPC stdio loop for MCP clients. stdout solo lleva JSON-RPC; los logs van a stderr.
 export function startMcpStdio() {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
+  const rl = readline.createInterface({ input: process.stdin, terminal: false });
 
   rl.on("line", async (line) => {
     if (!line.trim()) return;
+    let request;
     try {
-      const request = JSON.parse(line);
-      const { id, method, params } = request;
-
-      if (method === "tools/list") {
-        console.log(JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          result: { tools: TOOLS }
-        }));
-      } else if (method === "tools/call") {
-        const result = await handleCallTool(params.name, params.arguments || {});
-        console.log(JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          result: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] }
-        }));
-      } else {
-        console.log(JSON.stringify({
-          jsonrpc: "2.0",
-          id,
-          error: { code: -32601, message: `Method '${method}' not found` }
-        }));
-      }
+      request = JSON.parse(line);
+    } catch (err) {
+      send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    try {
+      const response = await handleJsonRpcMessage(request);
+      if (response) send(response);
     } catch (err) {
       console.error("[MCP Server Error]", err.message);
+      if (request?.id !== undefined && request?.id !== null) {
+        send({ jsonrpc: "2.0", id: request.id, error: { code: -32603, message: "Internal error" } });
+      }
     }
   });
 

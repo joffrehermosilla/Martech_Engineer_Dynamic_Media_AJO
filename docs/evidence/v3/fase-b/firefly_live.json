@@ -1,0 +1,17 @@
+{
+  "integration": "adobe-firefly",
+  "at": "2026-12-03T17:06:27.737Z",
+  "mode": "simulated",
+  "success": true,
+  "notice": "Faltan FIREFLY_CLIENT_ID / FIREFLY_CLIENT_SECRET (OAuth Server-to-Server en Adobe Developer Console). Vista previa simulada.",
+  "imageUrl": null,
+  "metadata": {
+    "aspectRatio": "1:1",
+    "size": {
+      "width": 2048,
+      "height": 2048
+    },
+    "numVariations": 1,
+    "model": "simulated-preview"
+  }
+}

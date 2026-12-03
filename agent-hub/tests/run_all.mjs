@@ -24,7 +24,10 @@ export const SUITES = [
   "test_router.mjs",
   "test_asset_editor.mjs",
   "test_fase4_nuevas_capacidades.mjs",
-  "test_workfront_and_compositor.mjs"
+  "test_workfront_and_compositor.mjs",
+  // Suites nuevas (v3)
+  "test_mcp.mjs",
+  "test_fusion.mjs"
 ];
 
 const filter = process.argv[2];

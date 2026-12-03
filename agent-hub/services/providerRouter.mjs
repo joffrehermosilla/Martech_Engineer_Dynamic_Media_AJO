@@ -446,6 +446,53 @@ export async function executeTextReasoning({ prompt, system, maxTokens = 1500, t
 }
 
 /**
+ * Sonda mínima: una llamada por proveedor y por key (max_tokens bajo) para validar conexiones.
+ * Devuelve filas sin keys: índice, key enmascarada, status, modelo, latencia, usage y headers de cuota.
+ * Solo para scripts de validación con OK explícito; respeta la política de ejecución.
+ */
+export async function probeTextProviders({ providers, prompt = "Responde solo: OK", maxTokens = 8 } = {}) {
+  const rows = [];
+  const timeoutMs = parseInt(process.env.AI_PROVIDER_TIMEOUT_MS, 10) || 20000;
+  for (const providerId of providers || Object.keys(pools)) {
+    const pool = pools[providerId];
+    if (!pool) continue;
+    if (!isProviderAllowed(providerId)) {
+      rows.push({ provider: providerId, keyIndex: null, result: "NOT_ALLOWED_IN_MODE", mode: INTEGRATION_MODES.UNAVAILABLE });
+      continue;
+    }
+    if (pool.keys.length === 0) {
+      rows.push({ provider: providerId, keyIndex: null, result: "NOT_CONFIGURED", mode: INTEGRATION_MODES.UNAVAILABLE });
+      continue;
+    }
+    for (const [keyIndex, apiKey] of pool.keys.entries()) {
+      const r = await callTextProvider(providerId, apiKey, { system: "Eres un verificador de conectividad.", prompt, maxTokens, temperature: 0, timeoutMs });
+      recordProviderCall(providerId, apiKey, { status: r.status, usage: r.usage, headers: r.headers, error: r.error, model: r.model, latencyMs: r.latencyMs });
+      pool.markResult(apiKey, r.status, r.retryAfterMs);
+      const h = r.headers && typeof r.headers.get === "function" ? r.headers : null;
+      rows.push({
+        provider: providerId,
+        keyIndex,
+        key: maskSecret(apiKey),
+        status: r.status,
+        mode: r.ok ? INTEGRATION_MODES.REAL : INTEGRATION_MODES.UNAVAILABLE,
+        model: r.model,
+        latencyMs: r.latencyMs,
+        usage: r.usage || null,
+        rateLimit: h ? {
+          remainingRequests: h.get("x-ratelimit-remaining-requests"),
+          limitRequests: h.get("x-ratelimit-limit-requests"),
+          remainingTokens: h.get("x-ratelimit-remaining-tokens"),
+          resetRequests: h.get("x-ratelimit-reset-requests")
+        } : null,
+        reply: r.ok ? String(r.text || "").slice(0, 40) : null,
+        error: r.ok ? null : r.error
+      });
+    }
+  }
+  return rows;
+}
+
+/**
  * Compatibilidad con los llamadores existentes (server.mjs, mcp_server.mjs, tests).
  */
 export async function executePromptWithFallback(prompt, systemInstruction = "Eres un asistente de ingeniería Martech BCP.") {

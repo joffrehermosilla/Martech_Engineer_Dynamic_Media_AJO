@@ -8024,35 +8024,32 @@
     // ADOBE FIREFLY SERVICES & MICROSOFT COPILOT MCP
     // ═════════════════════════════════════════════════════════════════
     async function executeFireflyFromUI() {
-      const prompt = prompt("Ingrese el prompt para generar imagen con Adobe Firefly Services:", "Modern corporate banking visual BCP, blue and orange colors, high resolution, photorealistic");
-      if (!prompt) return;
+      // Antes: `const prompt = prompt(...)` lanzaba ReferenceError antes de llegar al try.
+      const userPrompt = window.prompt("Ingrese el prompt para generar imagen con Adobe Firefly Services:", "Modern corporate banking visual BCP, blue and orange colors, high resolution, photorealistic");
+      if (!userPrompt) return;
 
       showToast("Solicitando imagen a Adobe Firefly Services...", "info");
       try {
         const res = await apiFetch("/api/ai/firefly/generate", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, aspectRatio: "16:9" })
+          body: JSON.stringify({ prompt: userPrompt, aspectRatio: "16:9" })
         });
-
+        const label = integrationModeLabel(res.mode);
         if (res.success && res.imageUrl) {
-          showToast("¡Imagen generada con Adobe Firefly Services exitosamente!", "success");
-          // Añadir como capa en el compositor
+          showToast(`Firefly · ${label}${res.mode === "real" ? "" : " — " + (res.notice || "")}`, res.mode === "real" ? "success" : "info");
           if (typeof addLayerToCompositor === "function") {
             addLayerToCompositor({
               assetId: `firefly_${Date.now()}`,
-              title: `Firefly: ${prompt.slice(0, 20)}`,
+              title: `Firefly (${label}): ${userPrompt.slice(0, 20)}`,
               url: res.imageUrl,
-              scale: 1,
-              opacity: 1,
-              x: 0,
-              y: 0,
-              blendMode: "normal"
+              scale: 1, opacity: 1, x: 0, y: 0, blendMode: "normal"
             });
           }
+        } else {
+          showToast(`Firefly · ${label}: ${res.notice || res.error || "sin imagen"}`, "error");
         }
       } catch (err) {
-        showToast("Error en Adobe Firefly: " + err.message, "danger");
+        showToast("Error en Adobe Firefly: " + err.message, "error");
       }
     }
 
@@ -8107,14 +8104,17 @@
       const current = area ? area.value : "";
       showToast("Optimizando copy publicitario con Router IA BCP...", "info");
       try {
-        const res = await apiFetch("/api/providers/test", {
+        const res = await apiFetch("/api/generate-brief", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ prompt: `Adapta este texto para un banner publicitario bancario BCP, que sea directo, persuasivo y respete mandamientos de marca: "${current}"` })
         });
-        if (res.content && area) {
+        // Solo una respuesta real reemplaza el copy: la simulada es un texto fijo.
+        if (res.mode === "real" && res.content && area) {
           area.value = res.content.replace(/^["']|["']$/g, "").trim();
-          showToast("Copy publicitario optimizado con éxito.", "success");
+          showToast(`Copy optimizado (${res.provider} · ${res.model || ""}).`, "success");
+        } else {
+          showToast(`IA ${integrationModeLabel(res.mode)}: el copy no se ha cambiado.`, "info");
         }
       } catch (err) {
         showToast("Error en optimización de texto: " + err.message, "danger");
@@ -8587,68 +8587,82 @@
       if (textarea) textarea.value = prompt;
     }
 
+    /** Etiqueta visible del modo de una integración (real | simulated | unavailable). */
+    function integrationModeLabel(mode) {
+      return mode === 'real' ? 'REAL' : mode === 'simulated' ? 'SIMULADO' : 'NO DISPONIBLE';
+    }
+
     async function executeAIGeneration() {
       const prompt = document.getElementById('aiGenPrompt')?.value?.trim();
-      if (!prompt) { showToast('Escribe un prompt para generar el asset', 'warning'); return; }
+      if (!prompt) { showToast('Escribe un prompt para generar el asset', 'error'); return; }
 
-      const format = document.getElementById('aiGenFormat')?.value || 'png';
-      const aspect = document.getElementById('aiGenAspect')?.value || '16:9';
+      // Firefly v3 admite 1:1, 4:3, 3:4 y 16:9. Los formatos verticales se generan en 3:4.
+      const aspectMap = { '16:9': '16:9', '1:1': '1:1', '4:5': '3:4', '9:16': '3:4' };
+      const requestedAspect = document.getElementById('aiGenAspect')?.value || '16:9';
+      const aspectRatio = aspectMap[requestedAspect] || '16:9';
       const statusEl = document.getElementById('aiGenStatus');
+      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Generando con Adobe Firefly…'; }
 
-      if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = '⏳ Generando asset con IA... (esto puede tomar unos segundos)'; }
-
-      // Parse aspect ratio to dimensions
-      const aspectDims = { '16:9': [1200, 675], '1:1': [800, 800], '4:5': [800, 1000], '9:16': [675, 1200] };
-      const [genW, genH] = aspectDims[aspect] || [1200, 675];
-
+      let data;
       try {
-        const res = await fetch('/api/providers/test', {
+        data = await apiFetch('/api/ai/firefly/generate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('dam_token') || '') },
-          body: JSON.stringify({ prompt: prompt + ' — Marca BCP, estilo peruano moderno, alta calidad', aspectRatio: aspect })
+          body: JSON.stringify({ prompt: prompt + ' — Marca BCP, estilo peruano moderno, alta calidad', aspectRatio })
         });
-        const data = await res.json();
-
-        document.getElementById('aiGenModal')?.remove();
-
-        // Update DAM Craft candidate preview
-        const preview = document.querySelector('#tab-damcraft .dam-craft-preview') ||
-                        document.querySelector('#tab-damcraft .preview-canvas') ||
-                        document.getElementById('damcraftPreviewWrap');
-
-        // Create a visual candidate with the prompt result
-        const candidateBox = document.getElementById('damcraftCandidateResult') || (() => {
-          const box = document.createElement('div');
-          box.id = 'damcraftCandidateResult';
-          const target = document.querySelector('#tab-damcraft .card:last-child') || document.querySelector('#tab-damcraft');
-          if (target) target.insertAdjacentElement('beforeend', box);
-          return box;
-        })();
-
-        const generatedUrl = data.url || data.imageUrl || data.output?.url || '';
-        const copy = data.copy || data.text || data.message || `Asset generado: ${prompt.slice(0,80)}...`;
-
-        candidateBox.style.cssText = 'margin-top:1rem;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;';
-        candidateBox.innerHTML = `
-          <div style="font-size:11px;font-weight:700;color:var(--bcp-orange);margin-bottom:8px;">✨ Candidato Generado por IA</div>
-          ${generatedUrl ? `<img src="${generatedUrl}" style="width:100%;max-height:200px;object-fit:contain;border-radius:6px;border:1px solid var(--border);margin-bottom:8px;">` : 
-            `<div style="width:100%;height:150px;background:linear-gradient(135deg,#002A8F,#FF7800);border-radius:6px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">
-              <span style="color:#fff;font-weight:700;font-size:13px;text-align:center;padding:1rem;">${prompt.slice(0,100)}</span>
-            </div>`}
-          <div style="font-size:11px;color:var(--ink-2);margin-bottom:8px;line-height:1.4;">${copy}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button onclick="viewInDamCraft()" style="font-size:11px;padding:5px 10px;background:#FF7800;border:none;color:#fff;border-radius:4px;cursor:pointer;">Abrir en Editor</button>
-            ${generatedUrl ? `<button onclick="window.open('${generatedUrl}','_blank')" style="font-size:11px;padding:5px 10px;background:transparent;border:1px solid var(--border);color:var(--ink-2);border-radius:4px;cursor:pointer;">⬇ Descargar PNG</button>` : ''}
-          </div>
-        `;
-
-        showToast('Asset generado exitosamente con IA', 'success');
-      } catch(err) {
-        if (statusEl) { statusEl.textContent = '❌ Error: ' + err.message; }
-        // Show offline fallback candidate
-        document.getElementById('aiGenModal')?.remove();
-        showToast('Generación offline: candidato de placeholder creado', 'info');
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+        showToast('Firefly no respondió: ' + err.message, 'error');
+        return;
       }
+
+      document.getElementById('aiGenModal')?.remove();
+
+      const candidateBox = document.getElementById('damcraftCandidateResult') || (() => {
+        const box = document.createElement('div');
+        box.id = 'damcraftCandidateResult';
+        const target = document.querySelector('#tab-damcraft .card:last-child') || document.querySelector('#tab-damcraft');
+        if (target) target.insertAdjacentElement('beforeend', box);
+        return box;
+      })();
+      candidateBox.replaceChildren();
+      candidateBox.style.cssText = 'margin-top:1rem;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius, 2px);';
+
+      const mode = data?.mode || 'unavailable';
+      const header = document.createElement('div');
+      header.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;font-weight:600;';
+      const title = document.createElement('span');
+      title.textContent = 'Candidato de Adobe Firefly';
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (mode === 'real' ? 'badge-success' : mode === 'simulated' ? 'badge-review' : 'badge-danger');
+      badge.textContent = integrationModeLabel(mode);
+      badge.title = data?.notice || '';
+      header.append(title, badge);
+      candidateBox.append(header);
+
+      if (data?.imageUrl) {
+        const img = document.createElement('img');
+        img.src = data.imageUrl;
+        img.alt = mode === 'real' ? 'Imagen generada por Adobe Firefly' : 'Vista simulada (no es una imagen de Firefly)';
+        img.style.cssText = 'width:100%;max-height:200px;object-fit:contain;border:1px solid var(--border);margin-bottom:8px;';
+        candidateBox.append(img);
+      }
+
+      const note = document.createElement('div');
+      note.style.cssText = 'font-size:12px;color:var(--ink-2);margin-bottom:8px;line-height:1.4;';
+      const size = data?.metadata?.size ? ` · ${data.metadata.size.width}×${data.metadata.size.height}` : '';
+      note.textContent = (data?.notice || data?.error || `Prompt: ${prompt.slice(0, 80)}`) + size + (aspectRatio !== requestedAspect ? ` · ${requestedAspect} generado como ${aspectRatio}` : '');
+      candidateBox.append(note);
+
+      if (data?.success) {
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'btn btn-primary';
+        open.textContent = 'Abrir en Editor';
+        open.addEventListener('click', () => viewInDamCraft());
+        candidateBox.append(open);
+      }
+
+      showToast(`Firefly · ${integrationModeLabel(mode)}`, mode === 'real' ? 'success' : mode === 'simulated' ? 'info' : 'error');
     }
 
 
