@@ -55,6 +55,7 @@ import { renderFlowToHtml, DEFAULT_AEM_FLOW_MODEL, FLOW_TEMPLATES } from "../flo
 import { flowTemplatesHandler, flowPreviewHandler, flowGenerateHandler } from "../flow_studio/routes.mjs";
 import { maskSecret, describeExecutionPolicy, getExecutionMode } from "./services/executionPolicy.mjs";
 import crypto from "crypto";
+import { handleChatMessage, confirmTool, describeQuickActions, textProviderAvailable } from "./services/aiChatService.mjs";
 
 // ─── PROTECCIÓN DE RUTAS (Fase C1) ──────────────────────────────────────────
 // Toda ruta /api pasa por requireAuth, requireApiKey o el secreto del webhook,
@@ -921,6 +922,44 @@ app.post("/api/ai/copilot/listen", withPermission("canEdit"), async (req, res) =
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── CHAT CON IA POR VISTA (Fase C2) ─────────────────────────────────────────
+
+function sendChatError(res, err) {
+  res.status(err.status || 500).json({ success: false, error: err.status ? err.message : "Error interno del chat." });
+  if (!err.status) console.error("[AI Chat]", err.message);
+}
+
+app.get("/api/ai/chat/actions", requireAuth, (req, res) => {
+  const view = String(req.query.view || "");
+  if (!req.session.permissions.tabs.includes(view)) {
+    return res.status(403).json({ success: false, error: `La vista '${view}' no está disponible para tu rol.` });
+  }
+  res.json({
+    success: true,
+    view,
+    quickActions: describeQuickActions(view, req.session),
+    textProvider: textProviderAvailable() ? "external" : "local",
+    execution: describeExecutionPolicy()
+  });
+});
+
+app.post("/api/ai/chat", requireAuth, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await handleChatMessage(req.session, req.body || {})) });
+  } catch (err) {
+    sendChatError(res, err);
+  }
+});
+
+// Ejecuta una tool MCP propuesta por el chat. Solo tras el clic del usuario.
+app.post("/api/ai/chat/tool-confirm", requireAuth, async (req, res) => {
+  try {
+    res.json(await confirmTool(req.session, req.body?.proposalId));
+  } catch (err) {
+    sendChatError(res, err);
   }
 });
 

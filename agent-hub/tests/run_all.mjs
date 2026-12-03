@@ -28,7 +28,8 @@ export const SUITES = [
   // Suites nuevas (v3)
   "test_mcp.mjs",
   "test_fusion.mjs",
-  "test_security_routes.mjs"
+  "test_security_routes.mjs",
+  "test_ai_chat.mjs"
 ];
 
 const filter = process.argv[2];

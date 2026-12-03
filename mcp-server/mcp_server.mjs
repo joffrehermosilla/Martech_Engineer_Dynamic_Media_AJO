@@ -191,7 +191,11 @@ export const TOOLS = [
 ];
 
 // Dispatch tool execution
-export async function handleCallTool(name, args) {
+/**
+ * ctx.actor: usuario de la sesión cuando la tool se ejecuta desde el chat del Hub.
+ * Por stdio no hay sesión y se mantienen los actores de agente.
+ */
+export async function handleCallTool(name, args = {}, ctx = {}) {
   switch (name) {
     case "damcraft_edit_asset":
       return await executeDamCraftEdit(args);
@@ -204,7 +208,7 @@ export async function handleCallTool(name, args) {
         eventType: args.status === "APPROVED" ? "DOCUMENT_APPROVAL_DECISION" : "DOCUMENT_REJECTED",
         documentId: args.documentId,
         status: args.status,
-        actorId: args.actorId || "MCP_WORKFRONT_ACTOR",
+        actorId: ctx.actor || args.actorId || "MCP_WORKFRONT_ACTOR",
         comments: args.comments || "Processed via MCP Server"
       });
 
@@ -215,7 +219,7 @@ export async function handleCallTool(name, args) {
         title: args.title,
         description: args.description,
         channel: args.channel || "AJO_INWEB",
-        actorId: args.requestedBy || "WORKFRONT_CREATIVE_REQUESTER"
+        actorId: ctx.actor || args.requestedBy || "WORKFRONT_CREATIVE_REQUESTER"
       });
 
     case "workfront_fusion_trigger":
@@ -224,7 +228,7 @@ export async function handleCallTool(name, args) {
         action: args.action,
         scenarioId: args.scenarioId || "SCENARIO_PHASE2_ALTERNATE",
         parameters: args.payload || {},
-        actor: "MCP_AGENT"
+        actor: ctx.actor || "MCP_AGENT"
       });
 
     case "aem_asset_governance_check":
@@ -288,7 +292,7 @@ export async function handleCallTool(name, args) {
         status: "APPROVED",
         isComposite: true,
         sourcePieces: (args.layers || []).map(l => ({ assetId: l.assetId, title: l.title, zIndex: l.zIndex })),
-        createdBy: "MCP_AI_AGENT",
+        createdBy: ctx.actor || "MCP_AI_AGENT",
         createdAt: new Date(),
         updatedAt: new Date()
       };
@@ -299,7 +303,7 @@ export async function handleCallTool(name, args) {
           assetId: compositeAssetId,
           title: args.title,
           status: "APPROVED",
-          actor: "MCP_AI_AGENT"
+          actor: ctx.actor || "MCP_AI_AGENT"
         }).catch(() => {});
       }
       return { success: true, compositeAsset: compositeDoc };
@@ -315,7 +319,7 @@ export async function handleCallTool(name, args) {
     }
 
     case "mcp_fusion_dispatch":
-      return await sendToWorkfrontFusion({ action: args.action, ...(args.data || {}) }, { webhookUrl: args.webhookUrl, actor: "MCP_AGENT" });
+      return await sendToWorkfrontFusion({ action: args.action, ...(args.data || {}) }, { webhookUrl: args.webhookUrl, actor: ctx.actor || "MCP_AGENT" });
 
     default:
       throw new Error(`Tool '${name}' not found.`);
