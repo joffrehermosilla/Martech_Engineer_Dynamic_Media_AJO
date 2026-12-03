@@ -46,8 +46,14 @@ export function isStrictMode() {
   return mode === EXECUTION_MODES.CLOUD || mode === EXECUTION_MODES.BANK;
 }
 
-/** El almacenamiento solo distingue local | auto | cloud. bank usa la política de auto. */
+/**
+ * El almacenamiento solo distingue local | auto | cloud. bank usa la política de auto.
+ * APP_STORAGE_MODE fuerza el almacenamiento sin cambiar la política de red
+ * (p. ej. validar proveedores reales sin escribir en Atlas).
+ */
 export function getStorageMode() {
+  const forced = String(process.env.APP_STORAGE_MODE || "").trim().toLowerCase();
+  if (["local", "auto", "cloud"].includes(forced)) return forced;
   const mode = getExecutionMode();
   return mode === EXECUTION_MODES.BANK ? EXECUTION_MODES.AUTO : mode;
 }

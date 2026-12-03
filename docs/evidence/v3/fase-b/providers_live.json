@@ -1,0 +1,118 @@
+{
+  "integration": "text-providers",
+  "at": "2026-12-03T17:08:27.035Z",
+  "rows": [
+    {
+      "provider": "gemini",
+      "keyIndex": 0,
+      "key": "••••••••sm2Q",
+      "status": 403,
+      "mode": "unavailable",
+      "model": "gemini-2.5-flash",
+      "latencyMs": 358,
+      "usage": null,
+      "rateLimit": {
+        "remainingRequests": null,
+        "limitRequests": null,
+        "remainingTokens": null,
+        "resetRequests": null
+      },
+      "reply": null,
+      "error": "{ \"error\": { \"code\": 403, \"message\": \"Permission denied: Consumer 'projects/168146141542' has been suspended.\", \"status\": \"PERMISSION_DENIED\", \"details\": [ { \"@type\": \"type.googleapis.com/google.rpc.E"
+    },
+    {
+      "provider": "gemini",
+      "keyIndex": 1,
+      "key": "••••••••IlrQ",
+      "status": 401,
+      "mode": "unavailable",
+      "model": "gemini-2.5-flash",
+      "latencyMs": 532,
+      "usage": null,
+      "rateLimit": {
+        "remainingRequests": null,
+        "limitRequests": null,
+        "remainingTokens": null,
+        "resetRequests": null
+      },
+      "reply": null,
+      "error": "{ \"error\": { \"code\": 401, \"message\": \"API key not valid. Please pass a valid API key.\", \"status\": \"UNAUTHENTICATED\", \"details\": [ { \"@type\": \"type.googleapis.com/google.rpc.ErrorInfo\", \"reason\": \"ACCE"
+    },
+    {
+      "provider": "groq",
+      "keyIndex": 0,
+      "key": "••••••••kCfJ",
+      "status": 401,
+      "mode": "unavailable",
+      "model": "openai/gpt-oss-120b",
+      "latencyMs": 282,
+      "usage": null,
+      "rateLimit": {
+        "remainingRequests": null,
+        "limitRequests": null,
+        "remainingTokens": null,
+        "resetRequests": null
+      },
+      "reply": null,
+      "error": "{\"error\":{\"message\":\"Invalid API Key\",\"type\":\"invalid_request_error\",\"code\":\"invalid_api_key\"}} "
+    },
+    {
+      "provider": "groq",
+      "keyIndex": 1,
+      "key": "••••••••wxPQ",
+      "status": 200,
+      "mode": "real",
+      "model": "openai/gpt-oss-120b",
+      "latencyMs": 581,
+      "usage": {
+        "inputTokens": 88,
+        "outputTokens": 8,
+        "totalTokens": 96
+      },
+      "rateLimit": {
+        "remainingRequests": "999",
+        "limitRequests": "1000",
+        "remainingTokens": "7904",
+        "resetRequests": "1m26.4s"
+      },
+      "reply": "",
+      "error": null
+    },
+    {
+      "provider": "openai",
+      "keyIndex": 0,
+      "key": "••••••••t7UA",
+      "status": 429,
+      "mode": "unavailable",
+      "model": "gpt-4o-mini",
+      "latencyMs": 1281,
+      "usage": null,
+      "rateLimit": {
+        "remainingRequests": null,
+        "limitRequests": null,
+        "remainingTokens": null,
+        "resetRequests": null
+      },
+      "reply": null,
+      "error": "{ \"error\": { \"message\": \"You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.\", \"type\": \"insufficient_quota\", \"param\": nu"
+    },
+    {
+      "provider": "deepseek",
+      "keyIndex": 0,
+      "key": "••••••••3A==",
+      "status": 401,
+      "mode": "unavailable",
+      "model": "deepseek-chat",
+      "latencyMs": 487,
+      "usage": null,
+      "rateLimit": {
+        "remainingRequests": null,
+        "limitRequests": null,
+        "remainingTokens": null,
+        "resetRequests": null
+      },
+      "reply": null,
+      "error": "{\"error\":{\"message\":\"Authentication Fails, Your api key: ****3A== is invalid (request_id: 948dbd83-7f69-4737-aa04-f57f53cd6626)\",\"type\":\"authentication_error\",\"param\":null,\"code\":\"authentication_error"
+    }
+  ]
+}

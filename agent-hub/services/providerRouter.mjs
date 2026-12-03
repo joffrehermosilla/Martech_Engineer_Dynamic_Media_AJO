@@ -6,7 +6,7 @@ import {
   INTEGRATION_MODES, maskSecret, redactKnownSecrets
 } from "./executionPolicy.mjs";
 import {
-  recordProviderCall as recordQuotaCall, markKeyCooldown, keyFingerprint, parseRetryAfterMs
+  recordProviderCall as recordQuotaCall, markKeyCooldown, keyFingerprint, parseRetryAfterMs, getKeyState
 } from "./quotaTracker.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -67,9 +67,13 @@ class KeyPool {
     return this.keys.indexOf(key);
   }
 
+  /** Estado de la key: el de esta sesión o, si no hay, el guardado en el registro de cuota. */
+  stateOf(key) {
+    return this.keyState.get(key) || getKeyState(this.providerId, key) || {};
+  }
+
   isAvailable(key, now = Date.now()) {
-    const st = this.keyState.get(key);
-    return !st || now >= (st.cooldownUntil || 0);
+    return now >= (this.stateOf(key).cooldownUntil || 0);
   }
 
   /** Key activa que no esté en cooldown, o null si todas lo están. */
@@ -104,10 +108,17 @@ class KeyPool {
    * - 5xx / timeout / red: no castiga la key; el router pasa al siguiente proveedor.
    * - 400/404 y demás 4xx: error del request; no castiga la key.
    */
-  markResult(key, status, retryAfterMs = null) {
+  markResult(key, status, retryAfterMs = null, { quotaExhausted = false } = {}) {
     const prev = this.keyState.get(key) || {};
     const idx = this.indexOf(key);
-    if (status === 429) {
+    if (status === 429 && quotaExhausted) {
+      // Sin saldo o cuota agotada: no se arregla en 60 s.
+      const until = Date.now() + COOLDOWN_INVALID_MS;
+      this.keyState.set(key, { ...prev, cooldownUntil: until, state: "exhausted", lastStatus: status });
+      markKeyCooldown(this.providerId, key, until, "exhausted", idx);
+      this.currentIndex = (idx + 1) % this.keys.length;
+      console.error(`[KeyPool ${this.providerId}] key #${idx + 1} sin cuota/saldo (429)`);
+    } else if (status === 429) {
       const until = Date.now() + (retryAfterMs ?? COOLDOWN_429_MS);
       this.keyState.set(key, { ...prev, cooldownUntil: until, state: "cooldown", lastStatus: status });
       markKeyCooldown(this.providerId, key, until, "cooldown", idx);
@@ -131,7 +142,7 @@ class KeyPool {
   status() {
     const now = Date.now();
     return this.keys.map((key, index) => {
-      const st = this.keyState.get(key) || {};
+      const st = this.stateOf(key);
       const inCooldown = (st.cooldownUntil || 0) > now;
       return {
         index,
@@ -309,7 +320,8 @@ async function callTextProvider(providerId, apiKey, { system, prompt, maxTokens,
     const retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      return { ok: false, status: res.status, headers: res.headers, retryAfterMs, latencyMs, model: cfg.model, error: redactKnownSecrets(errText).replace(/\s+/g, " ").slice(0, 200) };
+      const quotaExhausted = res.status === 429 && /insufficient_quota|no credits|quota exceeded|exceeded your current quota|billing/i.test(errText);
+      return { ok: false, status: res.status, headers: res.headers, retryAfterMs, latencyMs, model: cfg.model, quotaExhausted, error: redactKnownSecrets(errText).replace(/\s+/g, " ").slice(0, 200) };
     }
     const data = await res.json();
     let text;
@@ -395,7 +407,7 @@ export async function executeTextReasoning({ prompt, system, maxTokens = 1500, t
       const keyIndex = pool.indexOf(apiKey);
       const r = await callTextProvider(providerId, apiKey, { system: systemInstruction, prompt, maxTokens, temperature, timeoutMs });
       recordProviderCall(providerId, apiKey, { status: r.status, usage: r.usage, headers: r.headers, error: r.error, model: r.model, latencyMs: r.latencyMs });
-      pool.markResult(apiKey, r.status, r.retryAfterMs);
+      pool.markResult(apiKey, r.status, r.retryAfterMs, { quotaExhausted: r.quotaExhausted });
 
       if (r.ok && r.text) {
         return {
@@ -467,7 +479,7 @@ export async function probeTextProviders({ providers, prompt = "Responde solo: O
     for (const [keyIndex, apiKey] of pool.keys.entries()) {
       const r = await callTextProvider(providerId, apiKey, { system: "Eres un verificador de conectividad.", prompt, maxTokens, temperature: 0, timeoutMs });
       recordProviderCall(providerId, apiKey, { status: r.status, usage: r.usage, headers: r.headers, error: r.error, model: r.model, latencyMs: r.latencyMs });
-      pool.markResult(apiKey, r.status, r.retryAfterMs);
+      pool.markResult(apiKey, r.status, r.retryAfterMs, { quotaExhausted: r.quotaExhausted });
       const h = r.headers && typeof r.headers.get === "function" ? r.headers : null;
       rows.push({
         provider: providerId,
@@ -531,7 +543,11 @@ export function getProviderStatus() {
     else if (p.isStub) { mode = INTEGRATION_MODES.SIMULATED; availability = "stub"; }
     else if (!configured) { mode = INTEGRATION_MODES.UNAVAILABLE; availability = "not_configured"; }
     else if (!allowed) { mode = INTEGRATION_MODES.UNAVAILABLE; availability = "not_allowed"; }
-    else if (!usable) { mode = INTEGRATION_MODES.UNAVAILABLE; availability = keys.every(k => k.state === "invalid") ? "invalid_credentials" : "all_keys_cooldown"; }
+    else if (!usable) {
+      mode = INTEGRATION_MODES.UNAVAILABLE;
+      availability = keys.every(k => k.state === "invalid") ? "invalid_credentials"
+        : keys.every(k => k.state === "invalid" || k.state === "exhausted") ? "no_quota_or_invalid" : "all_keys_cooldown";
+    }
     else { mode = INTEGRATION_MODES.REAL; availability = "ready"; }
 
     return {

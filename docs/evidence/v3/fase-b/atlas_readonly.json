@@ -1,0 +1,67 @@
+{
+  "integration": "mongodb-atlas",
+  "at": "2026-12-03T17:07:41.811Z",
+  "db": "ajo-cdp-meta-db",
+  "count": 1,
+  "sample": [
+    {
+      "policyVersion": "BCP_BRAND_V1",
+      "allowedAspectRatios": [
+        "1:1",
+        "16:9",
+        "1.91:1",
+        "4:5"
+      ],
+      "allowedDeliveryFormats": [
+        "png",
+        "jpg",
+        "avif",
+        "webp"
+      ],
+      "brandColors": {
+        "primary": "#002A8F",
+        "accent": "#FF7800",
+        "surface": "#FFFFFF",
+        "darkSurface": "#0B0F17"
+      },
+      "brandName": "Banco de Crédito del Perú (BCP)",
+      "forbiddenTerms": [
+        "100% garantizado",
+        "sin evaluacion",
+        "sin evaluación",
+        "gratis de por vida",
+        "dinero facil",
+        "dinero fácil",
+        "sorteo millonario",
+        "criptomoneda",
+        "bitcoin"
+      ],
+      "humanApprovalMandatoryForChannels": [
+        "WHATSAPP",
+        "BROADCAST"
+      ],
+      "updatedAt": "2026-10-19T03:18:04.511Z"
+    }
+  ],
+  "collections": [
+    "allowed_topics",
+    "asset_catalog",
+    "audit_interactions",
+    "audit_log",
+    "customer_products",
+    "customers",
+    "governance_mandamientos",
+    "initiatives",
+    "message_correlation",
+    "offers",
+    "platform_users",
+    "saved_flows",
+    "whatsapp_events",
+    "whatsapp_logs",
+    "whatsapp_templates",
+    "workfront_events",
+    "workfront_fusion_logs"
+  ],
+  "latencyMs": 1607,
+  "mode": "real"
+}

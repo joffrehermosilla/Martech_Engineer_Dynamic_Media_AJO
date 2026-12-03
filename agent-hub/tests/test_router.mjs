@@ -120,6 +120,18 @@ async function run() {
     assert.ok(until > 20000 && until <= 30000, "respeta Retry-After (30 s)");
   });
 
+  await test("429 por falta de saldo → key agotada 1 h, no 60 s", async () => {
+    process.env.APP_EXECUTION_MODE = "auto";
+    process.env.AI_PROVIDER_ORDER = "groq";
+    installFetch((prov, key) => key.includes("alpha")
+      ? { status: 429, body: { error: { code: "insufficient_quota", message: "You have no credits remaining" } } }
+      : okOpenAI("ok"));
+    await executeTextReasoning({ prompt: "hola" });
+    const k0 = getProviderStatus().find(p => p.providerId === "groq").keys[0];
+    assert.strictEqual(k0.state, "exhausted");
+    assert.ok(Date.parse(k0.cooldownUntil) - Date.now() > 50 * 60 * 1000);
+  });
+
   await test("5xx en Groq → pasa a Gemini sin invalidar la key de Groq", async () => {
     process.env.APP_EXECUTION_MODE = "auto";
     installFetch(prov => prov === "groq" ? { status: 503, body: "upstream" } : okGemini("respuesta gemini"));

@@ -1,0 +1,38 @@
+{
+  "integration": "workfront-fusion",
+  "at": "2026-12-03T17:08:01.158Z",
+  "auth": "basic",
+  "timeoutMs": 15000,
+  "primary": {
+    "url": "https://hook.fusion.adobe.com/••••••••hg5o",
+    "mode": "real",
+    "delivered": true,
+    "statusCode": 200,
+    "statusText": "Accepted",
+    "latencyMs": 675,
+    "attempts": [
+      {
+        "target": "https://hook.fusion.adobe.com/••••••••hg5o",
+        "statusCode": 200,
+        "latencyMs": 674
+      }
+    ],
+    "target": "https://hook.fusion.adobe.com/••••••••hg5o"
+  },
+  "fallback": {
+    "url": "https://hook.fusion.adobe.com/••••••••sqvs",
+    "mode": "unavailable",
+    "delivered": false,
+    "statusCode": 403,
+    "statusText": "HTTP 403",
+    "latencyMs": 188,
+    "attempts": [
+      {
+        "target": "https://hook.fusion.adobe.com/••••••••sqvs",
+        "statusCode": 403,
+        "latencyMs": 187
+      }
+    ],
+    "target": "https://hook.fusion.adobe.com/••••••••sqvs"
+  }
+}

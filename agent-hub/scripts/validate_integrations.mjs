@@ -20,6 +20,9 @@ const ROOT = path.resolve(__dirname, "../..");
 dotenv.config({ path: path.join(ROOT, ".env.local") });
 process.env.APP_EXECUTION_MODE = process.env.VALIDATE_MODE || "auto";
 process.env.AI_QUOTA_PERSIST = "false";
+// Nunca escribir en Atlas desde la validación: los logs de Fusion y demás van a un archivo local temporal.
+process.env.APP_STORAGE_MODE = "local";
+process.env.APP_LOCAL_STORAGE_FILE = path.join(ROOT, "agent-hub/data/validate_integrations.test.json");
 
 const { redactKnownSecrets, maskUrl } = await import("../services/executionPolicy.mjs");
 const flags = new Set(process.argv.slice(2));
@@ -84,6 +87,8 @@ if (flags.has("--fusion")) {
 }
 
 if (flags.has("--providers")) {
+  // El resultado se guarda en agent-hub/data/ai_quota.json para que /api/providers muestre el estado real.
+  process.env.AI_QUOTA_PERSIST = "true";
   const { probeTextProviders } = await import("../services/providerRouter.mjs");
   const rows = await probeTextProviders();
   save("providers_live.json", { integration: "text-providers", at: new Date().toISOString(), rows });

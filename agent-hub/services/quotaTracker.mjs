@@ -168,7 +168,8 @@ export function recordProviderCall(provider, key, result = {}) {
   const e = getEntry(provider, key, result.keyIndex);
   const status = Number(result.status) || 0;
   const tokens = Number(result.usage?.totalTokens) || 0;
-  e.events.push({ t: now(), status, tokens });
+  e.seq = (e.seq || 0) + 1;
+  e.events.push({ t: now(), seq: e.seq, status, tokens });
   e.counters.requests += 1;
   e.counters.tokens += tokens;
   if (status === 429) e.counters.s429 += 1;
@@ -180,7 +181,8 @@ export function recordProviderCall(provider, key, result = {}) {
   e.lastAt = now();
   if (result.model) e.lastModel = result.model;
   const rl = parseRateLimitHeaders(result.headers);
-  if (rl) e.rateLimit = rl;
+  // observedSeq: las llamadas posteriores (sin headers) se descuentan por secuencia, no por reloj.
+  if (rl) e.rateLimit = { ...rl, observedSeq: e.seq };
   if (status >= 200 && status < 300 && e.state === "invalid") e.state = "ok";
   prune();
   schedulePersist();
@@ -192,6 +194,14 @@ export function markKeyCooldown(provider, key, untilMs, state = "cooldown", keyI
   e.cooldownUntil = untilMs;
   e.state = state;
   schedulePersist();
+}
+
+/** Estado guardado de una key (cooldown, inválida o agotada), para sobrevivir a reinicios. */
+export function getKeyState(provider, key) {
+  load();
+  const e = entries.get(`${provider}:${keyFingerprint(key)}`);
+  if (!e) return null;
+  return { cooldownUntil: e.cooldownUntil || 0, state: e.state, lastStatus: e.lastStatus };
 }
 
 function configuredLimits(provider) {
@@ -220,7 +230,9 @@ function keySnapshot(e, t) {
     (rl.resetRequestsMs === null || t < rl.observedAt + rl.resetRequestsMs);
   if (rlFresh) {
     // Las llamadas posteriores al header también consumen.
-    const usedSince = e.events.filter(ev => ev.t > rl.observedAt).length;
+    const usedSince = rl.observedSeq !== undefined
+      ? e.events.filter(ev => (ev.seq || 0) > rl.observedSeq).length
+      : e.events.filter(ev => ev.t > rl.observedAt).length;
     remaining = Math.max(rl.remainingRequests - usedSince, 0);
     limit = rl.limitRequests;
     source = "header";
