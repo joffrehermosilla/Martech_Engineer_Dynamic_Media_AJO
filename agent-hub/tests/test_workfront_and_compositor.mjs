@@ -84,9 +84,20 @@ async function runTests() {
   }, {
     timeoutMs: 8000
   });
-  assert.strictEqual(fusionDispatch.success, true);
-  assert.ok(fusionDispatch.statusCode === 200);
-  console.log("✅ Workfront Fusion Dispatch passed:", fusionDispatch.eventId, "Status:", fusionDispatch.statusText, "Latency:", fusionDispatch.latencyMs + "ms");
+  // En modo local no hay red: el evento se guarda y se marca como simulado, nunca como entregado.
+  assert.ok(["real", "simulated", "unavailable"].includes(fusionDispatch.mode), "Debe informar mode");
+  if (process.env.APP_EXECUTION_MODE === "local") {
+    assert.strictEqual(fusionDispatch.mode, "simulated");
+    assert.strictEqual(fusionDispatch.delivered, false);
+    assert.strictEqual(fusionDispatch.statusCode, null, "Sin red no puede haber código HTTP");
+    assert.strictEqual(fusionDispatch.success, true);
+  } else if (fusionDispatch.mode === "real") {
+    assert.strictEqual(fusionDispatch.delivered, true);
+    assert.ok(fusionDispatch.statusCode >= 200 && fusionDispatch.statusCode < 300);
+  } else {
+    assert.strictEqual(fusionDispatch.success, false, "Un envío fallido no puede reportarse como éxito");
+  }
+  console.log("✅ Workfront Fusion Dispatch passed:", fusionDispatch.eventId, "Mode:", fusionDispatch.mode, "Status:", fusionDispatch.statusText, "Latency:", fusionDispatch.latencyMs + "ms");
 
   console.log("\n🎉 ALL 7 INTEGRATION TESTS COMPLETED SUCCESSFULLY!");
 }

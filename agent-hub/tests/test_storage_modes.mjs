@@ -34,7 +34,8 @@ async function runTests() {
 
   const martechLogin = await loginUser("martech1", "Martech2026!");
   console.log("Login Martech:", martechLogin.success ? "SUCCESS" : "FAILED", "| Rol:", martechLogin.user?.role);
-  if (!martechLogin.success || martechLogin.user?.role !== "MARTECH") {
+  // authService mapea el rol legado MARTECH a MARTECH_DAM (commit d6b3cb8).
+  if (!martechLogin.success || !["MARTECH", "MARTECH_DAM"].includes(martechLogin.user?.role)) {
     throw new Error("Fallo en login de usuario martech1");
   }
 

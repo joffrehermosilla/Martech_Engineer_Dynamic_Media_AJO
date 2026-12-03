@@ -1,0 +1,298 @@
+npm notice run martech-engineer-dynamic-media-ajo-hub@1.0.0 test
+npm notice run node agent-hub/tests/run_all.mjs
+
+━━━━━━━━ test_storage_modes.mjs ━━━━━━━━
+=================================================
+🧪 TESTING FASE 1: STORAGE ADAPTER & LOCAL-FIRST
+=================================================
+
+[Test 1] Verificando estado del adaptador de almacenamiento...
+Status: {
+  "mode": "LOCAL",
+  "activeProvider": "local-json",
+  "isRemote": false,
+  "fallbackActive": false,
+  "isSimulated": true,
+  "lastCheck": "2026-12-03T17:02:27.600Z",
+  "configuredMode": "local",
+  "localStorageFile": "test_storage_modes.json",
+  "collectionsCount": 12
+}
+✅ Adaptador configurado en modo: LOCAL | Proveedor activo: local-json
+
+[Test 2] Probando login con cuentas demo en modo local...
+Login Admin: SUCCESS | Rol: ADMIN
+Login con clave incorrecta rechazado: CORRECTO
+Login Martech: SUCCESS | Rol: MARTECH_DAM
+
+[Test 3] Consultando usuarios en almacén determinista...
+Usuarios registrados: 4
+✅ Cuentas encontradas: admin (ADMIN), martech1 (MARTECH), designer1 (VCD), viewer1 (VIEWER)
+
+[Test 4] CRUD de políticas DAM en almacén local...
+Políticas iniciales: 2
+Política creada: SUCCESS | ID: POL-1796317347607
+Políticas tras inserción: 3
+
+[Test 5] Verificando catálogo de assets determinista...
+Activos en catálogo: 4
+
+=================================================
+🎉 TODAS LAS PRUEBAS DE FASE 1 PASARON CON ÉXITO
+=================================================
+
+━━━━━━━━ test_governance.mjs ━━━━━━━━
+=================================================
+🧪 TESTING BCP ASSET GOVERNANCE & MANDAMIENTOS
+=================================================
+
+[Test 1] Valid Request for Active Initiative...
+Result 1: ALLOW | Allowed: true | Reason: La solicitud cumple con todos los mandamientos de marca, gobernanza de iniciativa y canal.
+
+[Test 2] Request with Prohibited False Promise (100% garantizado sin evaluación)...
+Result 2: DENY | Allowed: false | Reason: Violación de gobernanza: el brief incluye el término no permitido '100% garantizado'. Riesgo de alucinación o promesa publicitaria indebida.
+
+[Test 3] Unknown Initiative ID...
+Result 3: DENY | Allowed: false | Reason: Iniciativa 'INIT-UNKNOWN-9999' no encontrada o inactiva en el catálogo de BCP.
+
+[Test 4] Unauthorized Channel for Initiative...
+Result 4: DENY | Allowed: false | Reason: El canal 'EMAIL' no está autorizado para la iniciativa 'Tarjeta Visa Signature Gastronomía & Millas'. Canales autorizados: AJO_INWEB, WHATSAPP
+
+✅ All Governance Mandamientos Tests Finished.
+
+
+━━━━━━━━ test_photocraft_adapter.mjs ━━━━━━━━
+=================================================
+🧪 TESTING DAM CRAFT ADAPTER & SANDBOX ENGINE
+=================================================
+Job Execution Result: {
+  "success": true,
+  "jobId": "test_job_1796317348146",
+  "outputPath": "<repo>/photocraft/jobs/test_job_1796317348146/ajo_inweb_prestamo_toque.avif",
+  "outputFormat": "avif",
+  "metadata": {
+    "jobId": "test_job_1796317348146",
+    "status": "SUCCESS",
+    "engine": "DAM-Craft-Sandboxed-Bridge",
+    "format": "avif",
+    "dimensions": {
+      "width": 1200,
+      "height": 628
+    },
+    "appliedOperations": [
+      {
+        "type": "crop",
+        "width": 1200,
+        "height": 628
+      },
+      {
+        "type": "brand_overlay",
+        "logo": "bcp_white.png"
+      },
+      {
+        "type": "color_profile",
+        "profile": "sRGB_IEC61966-2.1"
+      }
+    ],
+    "outputPath": "<repo>/photocraft/jobs/test_job_1796317348146/ajo_inweb_prestamo_toque.avif",
+    "outputRelativeUrl": "/damcraft/jobs/test_job_1796317348146/ajo_inweb_prestamo_toque.avif",
+    "hash": "sha256_1a23cdb8135"
+  },
+  "engineUsed": "DAM-Craft-Bridge-Adapter"
+}
+
+✅ DAM Craft Adapter Test PASSED: Candidate generated at: <repo>/photocraft/jobs/test_job_1796317348146/ajo_inweb_prestamo_toque.avif
+
+━━━━━━━━ test_router.mjs ━━━━━━━━
+=================================================
+🧪 ROUTER MULTI-PROVEEDOR: KEYS, RELEVO Y MODOS
+=================================================
+  ✓ collectKeys lee X, X2..N y X_N, separa comas, deduplica e ignora placeholders
+  ✓ getProviderStatus refleja keys reales por proveedor
+  ✓ modo local: respuesta determinista sin ninguna llamada
+[KeyPool groq] key #1 en cooldown (429)
+  ✓ 429 en la key 1 de Groq → cooldown y rota a la key 2
+  ✓ 5xx en Groq → pasa a Gemini sin invalidar la key de Groq
+[KeyPool gemini] key #1 marcada como inválida (401)
+  ✓ 401 en Gemini key 1 → key inválida y prueba la key 2
+  ✓ 400 no castiga la key y pasa al siguiente proveedor
+  ✓ timeout → pasa al siguiente proveedor
+  ✓ DeepSeek está implementado y devuelve usage
+  ✓ todos fallan en auto → contingencia simulada, success=false
+  ✓ todos fallan en cloud → unavailable, sin simulación
+  ✓ modo bank por defecto → ningún proveedor de texto, cero llamadas
+  ✓ modo bank con BANK_ALLOWED_AI_PROVIDERS=adobe-firefly,deepseek → solo DeepSeek
+  ✓ los errores del proveedor no exponen la key
+  ✓ la cuota registra requests, tokens y headers por key
+  ✓ executePromptWithFallback conserva el contrato antiguo
+
+16/16 pruebas del router OK
+
+━━━━━━━━ test_asset_editor.mjs ━━━━━━━━
+=================================================
+🧪 TESTING FASE 2: NATIVE ASSET EDITOR SERVICE
+=================================================
+
+[Test 1] Verificando formatos soportados y presets BCP...
+Formatos soportados: png, jpg, jpeg, webp, svg
+Presets disponibles: AJO_INWEB_BANNER, WHATSAPP_CARD, INSTAGRAM_SQUARE, EMAIL_HEADER, LINKEDIN_BANNER, STORY_VERTICAL
+✅ Presets y formatos verificados.
+
+[Test 2] Probando motor de cálculo de previsualización...
+Preview calculado: {
+  "targetDimensions": {
+    "width": 628,
+    "height": 1200
+  },
+  "aspectRatio": "0.52:1",
+  "rotationDegrees": 90,
+  "flipped": {
+    "horizontal": true,
+    "vertical": false
+  },
+  "adjustments": {
+    "brightness": 15,
+    "contrast": 10,
+    "saturation": -5
+  },
+  "brandOverlay": "BCP_OFFICIAL",
+  "operationsCount": 5
+}
+✅ Cálculo de previsualización correcto.
+
+[Test 3] Ejecutando transformación de activo (asset.transform)...
+Resultado Transform 1: {
+  jobId: 'edit_1796317348686_gofic',
+  version: 'v1.1',
+  url: '/damcraft/jobs/edit_1796317348686_gofic/export_edit_1796317348686_gofic.svg'
+}
+Archivo exportado existe en disco: SÍ
+
+[Test 4] Ejecutando segunda transformación para probar versionamiento incremental...
+Resultado Transform 2: {
+  jobId: 'edit_1796317348688_jpl5i',
+  version: 'v1.2',
+  url: '/damcraft/jobs/edit_1796317348688_jpl5i/export_edit_1796317348688_jpl5i.svg'
+}
+
+[Test 5] Consultando historial completo de versiones (asset.versions)...
+Historial de versiones: [
+  {
+    "version": "v1.0-ORIGINAL",
+    "label": "Archivo Fuente Original (Preservado)",
+    "isOriginal": true,
+    "timestamp": "Base"
+  },
+  {
+    "version": "v1.1",
+    "jobId": "edit_1796317348686_gofic",
+    "operations": [
+      {
+        "type": "crop",
+        "width": 1200,
+        "height": 628
+      },
+      {
+        "type": "brand_overlay",
+        "brand": "BCP_OFFICIAL"
+      }
+    ],
+    "outputRelativeUrl": "/damcraft/jobs/edit_1796317348686_gofic/export_edit_1796317348686_gofic.svg",
+    "timestamp": "2026-12-03T17:02:28.687Z",
+    "actor": "designer1"
+  },
+  {
+    "version": "v1.2",
+    "jobId": "edit_1796317348688_jpl5i",
+    "operations": [
+      {
+        "type": "crop",
+        "width": 800,
+        "height": 800
+      },
+      {
+        "type": "adjust",
+        "adjustments": {
+          "brightness": 20
+        }
+      }
+    ],
+    "outputRelativeUrl": "/damcraft/jobs/edit_1796317348688_jpl5i/export_edit_1796317348688_jpl5i.svg",
+    "timestamp": "2026-12-03T17:02:28.688Z",
+    "actor": "martech1"
+  }
+]
+✅ Preservación de versiones y original verificada.
+
+[Test 6] Probando validación de formatos no permitidos...
+✅ Formato inválido rechazado correctamente con mensaje descriptivo.
+
+=================================================
+🎉 TODAS LAS PRUEBAS DE FASE 2 PASARON CON ÉXITO
+=================================================
+
+━━━━━━━━ test_fase4_nuevas_capacidades.mjs ━━━━━━━━
+🚀 Iniciando suite de pruebas Fase 4: Nuevas Capacidades...
+
+[Test 1] Sincronización Bidireccional Atlas ↔ Workfront con Jerarquía
+  ✓ Sincronización Atlas ↔ Workfront OK: {
+  atlasTotal: 9,
+  workfrontTotal: 7,
+  sharedToAtlas: 2,
+  sharedToWorkfront: 4,
+  overwrittenInAtlasByHierarchy: 1
+}
+
+[Test 2] Meta WhatsApp Cloud API (Carrusel, Flows, Dinámicos)
+  ✓ WhatsApp Cloud API OK. WAMID generado: wamid.HBgM1796317349067BCPWO4WUK==
+
+[Test 3] Adobe Journey Optimizer In-App (Banner, Modal, Full Screen, Custom)
+  ✓ AJO In-App OK. Proposition ID: prop_ajo_1796317349068_c9ekwq
+
+[Test 4] Adobe Firefly Services & Microsoft Copilot MCP Listener
+  ✓ Firefly & Copilot MCP OK
+
+[Test 5] Flow Studio Diagram Render & Column Theming
+  ✓ Flow Studio HTML Render OK
+
+🎉 ¡TODAS LAS PRUEBAS DE LA FASE 4 PASARON EXITOSAMENTE (5/5)! 🎉
+
+
+━━━━━━━━ test_workfront_and_compositor.mjs ━━━━━━━━
+=================================================
+🧪 TESTING WORKFRONT, FUSION & DAM CRAFT ENGINE
+=================================================
+
+[Test 1] Workfront Metadata endpoint...
+✅ Workfront Metadata valid: BCP DAM Craft Integration
+
+[Test 2] Workfront Ingest Creative Brief...
+✅ Brief Ingestion passed: undefined with governance status: APPROVED
+
+[Test 3] Workfront Document Approval Decision Webhook...
+✅ Approval Decision Webhook passed: aem_asset_visa_signature_card -> APPROVED
+
+[Test 4] Workfront Fusion Scenario Trigger...
+✅ Fusion Scenario execution passed: SCENARIO_1_BRIEF_TO_DAMCRAFT
+
+[Test 5] Workfront Audit Log verification...
+✅ Audit Log contains 2 events and 1 fusion logs.
+
+[Test 6] DAM Craft Transform Execution...
+✅ DAM Craft Transformation passed: DAM-Craft-Sandboxed-Bridge
+
+[Test 7] Workfront Fusion Data Store Dispatch...
+✅ Workfront Fusion Dispatch passed: wf_fusion_out_1796317349452_99a0d5 Mode: simulated Status: Modo local: evento guardado sin enviar a Fusion Latency: 0ms
+
+🎉 ALL 7 INTEGRATION TESTS COMPLETED SUCCESSFULLY!
+
+================ RESUMEN (APP_EXECUTION_MODE=local, red bloqueada) ================
+PASS  test_storage_modes.mjs                      458 ms
+PASS  test_governance.mjs                         224 ms
+PASS  test_photocraft_adapter.mjs                 163 ms
+PASS  test_router.mjs                             301 ms
+PASS  test_asset_editor.mjs                       395 ms
+PASS  test_fase4_nuevas_capacidades.mjs           378 ms
+PASS  test_workfront_and_compositor.mjs           385 ms
+
+7/7 suites OK

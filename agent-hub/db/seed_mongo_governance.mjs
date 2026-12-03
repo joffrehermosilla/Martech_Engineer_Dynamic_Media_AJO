@@ -7,7 +7,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") });
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://joffre:joffre@bootcamp-microservicios.c9yhl.mongodb.net/ajo-cdp-meta-db?retryWrites=true&w=majority";
+// La URI solo sale del entorno (.env.local). Nunca se escribe en el código.
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI || MONGODB_URI.includes("<username>")) {
+  console.error("[Seed] MONGODB_URI no está configurada en .env.local. Abortando sin escribir nada.");
+  process.exit(1);
+}
 const DB_NAME = process.env.DB_NAME || "ajo-cdp-meta-db";
 
 export async function seedGovernanceData() {

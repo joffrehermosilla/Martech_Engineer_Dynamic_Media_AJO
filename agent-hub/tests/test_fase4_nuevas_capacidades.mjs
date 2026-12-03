@@ -56,11 +56,25 @@ async function runTests() {
   // 4. Test Adobe Firefly Services & Microsoft Copilot MCP
   console.log("\n[Test 4] Adobe Firefly Services & Microsoft Copilot MCP Listener");
   const fireflyRes = await executeFireflyGenerate("BCP Corporate Banner", { aspectRatio: "16:9" });
-  assert.strictEqual(fireflyRes.success, true);
-  assert.ok(fireflyRes.imageUrl, "Debe retornar URL de imagen generada");
+  assert.ok(["real", "simulated", "unavailable"].includes(fireflyRes.mode), "Firefly debe informar mode");
+  if (fireflyRes.mode === "simulated") {
+    // Una simulación nunca se presenta como imagen de Firefly
+    assert.strictEqual(fireflyRes.isSimulated, true);
+    assert.ok(fireflyRes.imageUrl.startsWith("data:image/svg+xml"), "La vista simulada debe ser local, no una imagen remota");
+    assert.notStrictEqual(fireflyRes.metadata.model.startsWith("firefly"), true);
+  } else if (fireflyRes.mode === "unavailable") {
+    assert.strictEqual(fireflyRes.success, false);
+    assert.strictEqual(fireflyRes.imageUrl, null);
+  } else {
+    assert.strictEqual(fireflyRes.success, true);
+    assert.ok(fireflyRes.imageUrl, "Debe retornar URL de imagen generada");
+  }
+  if (process.env.APP_EXECUTION_MODE === "local") assert.strictEqual(fireflyRes.mode, "simulated");
+  assert.deepStrictEqual(fireflyRes.metadata.size, { width: 2688, height: 1536 }, "16:9 debe usar un tamaño admitido por Firefly");
 
   const copilotRes = await executeCopilotOrchestration("Buscar activos aprobados en DAM");
   assert.strictEqual(copilotRes.success, true);
+  assert.strictEqual(copilotRes.mode, "simulated", "Copilot es un stub y debe declararse simulado");
   assert.ok(copilotRes.mcpPayload.suggestedTools.length > 0);
   console.log("  ✓ Firefly & Copilot MCP OK");
 

@@ -1,0 +1,6 @@
+# flow-studio (APP_EXECUTION_MODE=local)
+## stdout
+[Flow Studio] Independiente en http://127.0.0.1:3102 (flujos guardados vía http://127.0.0.1:3100)
+
+## stderr
+

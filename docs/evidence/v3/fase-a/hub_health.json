@@ -1,0 +1,34 @@
+{
+  "status": "UP",
+  "project": "Martech Engineer Dynamic Media AJO - Agent Hub",
+  "version": "2.0.0-LOCAL-FIRST",
+  "timestamp": "2026-12-03T17:02:18.021Z",
+  "environment": "development",
+  "features": [
+    "RBAC",
+    "LocalFirst",
+    "DeterministicData",
+    "DAM Craft",
+    "FlowStudio",
+    "MultiDB",
+    "ApprovalAPI"
+  ],
+  "storage": {
+    "mode": "LOCAL",
+    "activeProvider": "local-json",
+    "isRemote": false,
+    "fallbackActive": false,
+    "isSimulated": true,
+    "lastCheck": "2026-12-03T17:02:17.981Z",
+    "configuredMode": "local",
+    "localStorageFile": "local_storage.json",
+    "collectionsCount": 12
+  },
+  "execution": {
+    "mode": "local",
+    "storageMode": "local",
+    "externalCallsAllowed": false,
+    "strict": false,
+    "allowedAiProviders": []
+  }
+}

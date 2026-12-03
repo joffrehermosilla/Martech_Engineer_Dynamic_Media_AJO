@@ -16,22 +16,26 @@ import crypto from "crypto";
 import { fileURLToPath } from "url";
 import { MongoClient } from "mongodb";
 import dotenv from "dotenv";
+import { getStorageMode } from "./executionPolicy.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../.env.local") });
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-const DATA_DIR = path.resolve(__dirname, "../data");
-const LOCAL_STORAGE_FILE = path.join(DATA_DIR, "local_storage.json");
+// APP_LOCAL_STORAGE_FILE permite a los tests usar un archivo temporal sin tocar los datos reales.
+const LOCAL_STORAGE_FILE = process.env.APP_LOCAL_STORAGE_FILE
+  ? path.resolve(process.env.APP_LOCAL_STORAGE_FILE)
+  : path.resolve(__dirname, "../data/local_storage.json");
+const DATA_DIR = path.dirname(LOCAL_STORAGE_FILE);
 
-// Execution Policy: "local" | "auto" | "cloud"
+// Política de almacenamiento: "local" | "auto" | "cloud" (APP_EXECUTION_MODE=bank usa "auto").
 export const EXECUTION_MODES = {
   LOCAL: "local",
   AUTO: "auto",
   CLOUD: "cloud"
 };
 
-const configuredMode = (process.env.APP_EXECUTION_MODE || "auto").toLowerCase();
+const configuredMode = getStorageMode();
 export const CURRENT_MODE = Object.values(EXECUTION_MODES).includes(configuredMode)
   ? configuredMode
   : EXECUTION_MODES.AUTO;
@@ -537,7 +541,7 @@ class LocalDatabase {
       try {
         const raw = fs.readFileSync(LOCAL_STORAGE_FILE, "utf-8");
         savedData = JSON.parse(raw);
-        console.log(`[LocalDatabase] Almacenamiento local cargado desde: ${LOCAL_STORAGE_FILE}`);
+        console.error(`[LocalDatabase] Almacenamiento local cargado desde: ${LOCAL_STORAGE_FILE}`);
       } catch (err) {
         console.warn("[LocalDatabase] Error leyendo local_storage.json, usando semillas por defecto:", err.message);
       }
@@ -620,7 +624,7 @@ export async function getDb() {
       await client.connect();
       cachedMongoClient = client;
       cachedRemoteDb = client.db(DB_NAME);
-      console.log(`[StorageAdapter] Conectado en Modo CLOUD a MongoDB Atlas (${DB_NAME})`);
+      console.error(`[StorageAdapter] Conectado en Modo CLOUD a MongoDB Atlas (${DB_NAME})`);
     }
     storageStatus = {
       mode: "CLOUD",
@@ -656,7 +660,7 @@ export async function getDb() {
       await Promise.race([connectPromise, timeoutPromise]);
       cachedMongoClient = client;
       cachedRemoteDb = client.db(DB_NAME);
-      console.log(`[StorageAdapter] Conexión Atlas exitosa en modo AUTO (${DB_NAME})`);
+      console.error(`[StorageAdapter] Conexión Atlas exitosa en modo AUTO (${DB_NAME})`);
 
       storageStatus = {
         mode: "AUTO",
@@ -672,7 +676,7 @@ export async function getDb() {
       console.warn(`[StorageAdapter] Conexión a MongoDB Atlas no disponible en modo AUTO: ${err.message}. Operando con adaptador local determinista.`);
     }
   } else {
-    console.log("[StorageAdapter] Modo AUTO: MONGODB_URI sin configurar o placeholder detectado. Usando almacenamiento local.");
+    console.error("[StorageAdapter] Modo AUTO: MONGODB_URI sin configurar o placeholder detectado. Usando almacenamiento local.");
   }
 
   // Fallback a almacenamiento local determinista
@@ -694,7 +698,7 @@ export function getStorageStatus() {
   return {
     ...storageStatus,
     configuredMode: CURRENT_MODE,
-    localStorageFile: LOCAL_STORAGE_FILE,
+    localStorageFile: path.basename(LOCAL_STORAGE_FILE),
     collectionsCount: localDbInstance.collections.size
   };
 }

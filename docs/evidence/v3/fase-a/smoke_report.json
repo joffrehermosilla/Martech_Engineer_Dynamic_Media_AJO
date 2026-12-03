@@ -1,0 +1,52 @@
+{
+  "mode": "local",
+  "startedAt": "2026-12-03T17:02:17.682Z",
+  "checks": [
+    {
+      "name": "npm start → Agent Hub escucha",
+      "ok": true,
+      "detail": ":3100"
+    },
+    {
+      "name": "/api/health",
+      "ok": true,
+      "detail": "storage=local-json execution=local"
+    },
+    {
+      "name": "/api/health sin ruta absoluta",
+      "ok": true,
+      "detail": "local_storage.json"
+    },
+    {
+      "name": "npm run flow-studio → escucha",
+      "ok": true,
+      "detail": ":3102"
+    },
+    {
+      "name": "Flow Studio: plantillas",
+      "ok": true,
+      "detail": "AEM_DYNAMIC_MEDIA_E2E, DAM_GOVERNANCE_ROLES, EMAIL_MARKETING, SOCIAL_MEDIA, WORKFRONT_GOVERNANCE, WHATSAPP_AZURE_CDP"
+    },
+    {
+      "name": "Flow Studio: página",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "Flow Studio: preview sin placeholders",
+      "ok": true,
+      "detail": "HTTP 200, 63015 bytes"
+    },
+    {
+      "name": "npm run mcp → tools/list",
+      "ok": true,
+      "detail": "12 tools: damcraft_edit_asset, photocraft_edit_asset, workfront_process_approval, workfront_ingest_use_case, workfront_fusion_trigger, aem_asset_governance_check, aem_asset_publish_delivery, geo_places_enrichment, router_generate_creative_brief, mcp_composite_asset, mcp_catalog_list, mcp_fusion_dispatch"
+    },
+    {
+      "name": "MCP: stdout solo contiene JSON-RPC",
+      "ok": true,
+      "detail": "1 línea(s)"
+    }
+  ],
+  "finishedAt": "2026-12-03T17:02:19.050Z"
+}

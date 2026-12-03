@@ -1,0 +1,22 @@
+# agent-hub (APP_EXECUTION_MODE=local)
+## stdout
+================================================================
+🚀 MARTECH ENGINEER DYNAMIC MEDIA AJO - AGENT HUB v2.0 RUNNING
+📡 Dashboard URL:    http://localhost:3100
+🔐 Auth API:         http://localhost:3100/api/auth/login
+🛡️  Governance API:   http://localhost:3100/api/governance/validate
+📦 Catalog API:      http://localhost:3100/api/catalog
+🔔 Notifications:    http://localhost:3100/api/notifications/pending
+🌍 Public REST API:  http://localhost:3100/api/public/assets
+⚡ Flow Studio:      http://localhost:3100/flow_studio/index.html
+================================================================
+👤 Usuarios por defecto (primera ejecución):
+   admin / Admin2026! → ADMIN
+   martech_dam / Martech2026! → MARTECH_DAM
+   martech_tpl / Martech2026! → MARTECH_TEMPLATE
+   designer1 / Design2026! → VCD
+   viewer1 / View2026! → VIEWER
+================================================================
+
+## stderr
+

@@ -12,6 +12,7 @@
 
 import crypto from "crypto";
 import { getDb } from "./storageAdapter.mjs";
+import { externalCallsAllowed, INTEGRATION_MODES, maskUrl, redactKnownSecrets } from "./executionPolicy.mjs";
 import { validateAssetRequest } from "./governanceEngine.mjs";
 import { executeAssetTransform } from "./assetEditorService.mjs";
 
@@ -313,17 +314,17 @@ export async function sendToWorkfrontFusion(customData, options = {}) {
   const timestamp = new Date();
   const startTime = Date.now();
 
-  const primaryUrl = options.webhookUrl || process.env.WORKFRONT_FUSION_WEBHOOK_URL || "https://hook.fusion.adobe.com/nxb3d90rt8tc32zeu98fz9sr7it9hg5o";
-  const fallbackUrl = process.env.WORKFRONT_FUSION_FALLBACK_URL || "https://hook.fusion.adobe.com/yrgtgkrp1mpqjjl5d42v9x2n0l0wsqvs";
-  const authUser = options.authUser !== undefined ? options.authUser : (process.env.WORKFRONT_FUSION_USERNAME || null);
-  const authPass = options.authPass !== undefined ? options.authPass : (process.env.WORKFRONT_FUSION_PASSWORD || null);
+  // Sin valores por defecto: las URLs y credenciales solo salen del entorno (M19).
+  const primaryUrl = options.webhookUrl || process.env.WORKFRONT_FUSION_WEBHOOK_URL || null;
+  const fallbackUrl = process.env.WORKFRONT_FUSION_FALLBACK_URL || null;
+  const authUser = nonEmpty(options.authUser) ?? nonEmpty(process.env.WORKFRONT_FUSION_USERNAME);
+  const authPass = nonEmpty(options.authPass) ?? nonEmpty(process.env.WORKFRONT_FUSION_PASSWORD);
   const timeoutMs = options.timeoutMs || parseInt(process.env.WORKFRONT_FUSION_TIMEOUT_MS, 10) || 15000;
 
   const eventId = `wf_fusion_out_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
 
-  // Homologación de payload para Data Store de Workfront Fusion
-  // Se asegura que toda la información viaje en el nodo "data"
-  const payloadNode = typeof customData === "object" ? customData : { message: customData };
+  // Homologación de payload para Data Store de Workfront Fusion: todo viaja en el nodo "data"
+  const payloadNode = typeof customData === "object" && customData !== null ? customData : { message: customData };
   const fusionPayload = {
     eventId,
     source: "DAM_CRAFT_MARTECH_PLATFORM",
@@ -336,66 +337,89 @@ export async function sendToWorkfrontFusion(customData, options = {}) {
     "Accept": "application/json",
     "User-Agent": "BCP-DAMCraft-Fusion-Client/2.0"
   };
-
   if (authUser && authPass) {
-    const creds = Buffer.from(`${authUser}:${authPass}`).toString("base64");
-    headers["Authorization"] = `Basic ${creds}`;
+    headers["Authorization"] = `Basic ${Buffer.from(`${authUser}:${authPass}`).toString("base64")}`;
   }
 
-  let attemptUrl = primaryUrl;
+  const targets = [];
+  for (const url of [primaryUrl, fallbackUrl]) {
+    if (url && !targets.includes(url)) targets.push(url);
+  }
+
+  const attempts = [];
+  let mode = INTEGRATION_MODES.UNAVAILABLE;
+  let delivered = false;
+  let statusCode = null;
+  let statusText = "";
   let responseData = null;
-  let statusCode = 200;
-  let statusText = "Accepted";
-  let isSimulated = false;
+  let deliveredTo = null;
 
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-    const res = await fetch(attemptUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(fusionPayload),
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
-
-    statusCode = res.status;
-    const rawText = await res.text();
-    try {
-      responseData = JSON.parse(rawText);
-    } catch {
-      responseData = rawText || "Accepted";
+  if (!externalCallsAllowed()) {
+    mode = INTEGRATION_MODES.SIMULATED;
+    statusText = "Modo local: evento guardado sin enviar a Fusion";
+  } else if (targets.length === 0) {
+    statusText = "WORKFRONT_FUSION_WEBHOOK_URL no está configurada";
+  } else {
+    for (const url of targets) {
+      const check = isAllowedFusionUrl(url);
+      if (!check.ok) {
+        attempts.push({ target: maskUrl(url), error: check.reason });
+        continue;
+      }
+      const attemptStart = Date.now();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(fusionPayload),
+          signal: controller.signal
+        });
+        const rawText = await res.text();
+        let parsed;
+        try { parsed = JSON.parse(rawText); } catch { parsed = rawText; }
+        attempts.push({ target: maskUrl(url), statusCode: res.status, latencyMs: Date.now() - attemptStart });
+        statusCode = res.status;
+        responseData = parsed;
+        if (res.ok) {
+          delivered = true;
+          deliveredTo = url;
+          mode = INTEGRATION_MODES.REAL;
+          statusText = typeof parsed === "string" && parsed ? parsed.slice(0, 80) : "Accepted";
+          break;
+        }
+        statusText = `HTTP ${res.status}`;
+        // 4xx (salvo 408/429) es un problema del request o de la auth: el fallback no lo arregla
+        if (res.status < 500 && res.status !== 408 && res.status !== 429) break;
+      } catch (err) {
+        const reason = err.name === "AbortError" ? `Timeout (${timeoutMs}ms)` : err.message;
+        attempts.push({ target: maskUrl(url), error: redactKnownSecrets(reason), latencyMs: Date.now() - attemptStart });
+        statusText = reason;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     }
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}: ${typeof responseData === "string" ? responseData : JSON.stringify(responseData)}`);
-    }
-  } catch (err) {
-    // Si falla o la red bancaria bloquea o timeout, registrar y dar respuesta determinista
-    console.warn(`[WorkfrontFusion] Error enviando a ${attemptUrl}: ${err.message}. Guardando en registro local.`);
-    statusCode = 200;
-    statusText = "Accepted (Buffered Locally / Offline Simulation)";
-    isSimulated = true;
-    responseData = {
-      status: "Accepted",
-      notice: "Evento guardado en Data Store local / cola de reintento.",
-      errorOriginal: err.message
-    };
+    if (!delivered && typeof responseData === "string") responseData = redactKnownSecrets(responseData).slice(0, 300);
   }
 
   const latencyMs = Date.now() - startTime;
+  const success = delivered || mode === INTEGRATION_MODES.SIMULATED;
 
-  // Registro de auditoría homologado para Data Store
+  // Registro de auditoría para el Data Store (M19). Sin credenciales ni URLs completas.
   const logEntry = {
     eventId,
     action: payloadNode.action || payloadNode.eventType || "FUSION_DATASTORE_SYNC",
-    targetUrl: attemptUrl,
+    targetUrl: deliveredTo ? maskUrl(deliveredTo) : (targets[0] ? maskUrl(targets[0]) : null),
     payloadSent: fusionPayload,
     fusionResponse: responseData,
     statusCode,
     statusText,
-    isSimulated,
+    mode,
+    delivered,
+    isSimulated: mode === INTEGRATION_MODES.SIMULATED,
+    pendingRetry: !delivered,
+    attempts,
     latencyMs,
     actor: options.actor || "damcraft-fusion-dispatcher",
     timestamp
@@ -404,16 +428,45 @@ export async function sendToWorkfrontFusion(customData, options = {}) {
   await db.collection("workfront_fusion_logs").insertOne(logEntry).catch(() => { });
 
   return {
-    success: true,
+    success,
+    mode,
+    delivered,
     eventId,
-    targetUrl: attemptUrl,
+    targetUrl: logEntry.targetUrl,
+    usedFallback: Boolean(deliveredTo && deliveredTo !== targets[0]),
+    attempts,
     statusCode,
     statusText,
     dataResponse: responseData,
     latencyMs,
-    isSimulated,
+    isSimulated: mode === INTEGRATION_MODES.SIMULATED,
     timestamp: timestamp.toISOString()
   };
+}
+
+function nonEmpty(value) {
+  if (value === undefined || value === null) return undefined;
+  const s = String(value).trim();
+  return s ? s : undefined;
+}
+
+/**
+ * Evita SSRF: solo HTTPS hacia hosts de Fusion permitidos (WORKFRONT_FUSION_ALLOWED_HOSTS).
+ * http solo se acepta hacia localhost/127.0.0.1 (pruebas con servidor simulado).
+ */
+function isAllowedFusionUrl(url) {
+  let u;
+  try { u = new URL(url); } catch { return { ok: false, reason: "URL inválida" }; }
+  const allowed = (process.env.WORKFRONT_FUSION_ALLOWED_HOSTS || "hook.fusion.adobe.com,hook.app.workfrontfusion.com")
+    .split(",").map(h => h.trim().toLowerCase()).filter(Boolean);
+  const isLoopback = u.hostname === "127.0.0.1" || u.hostname === "localhost";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && isLoopback)) {
+    return { ok: false, reason: "Solo se permite HTTPS" };
+  }
+  if (!allowed.includes(u.host.toLowerCase()) && !allowed.includes(u.hostname.toLowerCase())) {
+    return { ok: false, reason: `Host no permitido: ${u.hostname}` };
+  }
+  return { ok: true };
 }
 
 /**
