@@ -22,7 +22,10 @@ const MINIMAL_INPUTS = {
   router_generate_creative_brief: { userPrompt: "Copy breve para AJO InWeb" },
   mcp_composite_asset: { title: "Composite MCP", layers: [{ assetId: "AST-1", title: "fondo", zIndex: 0 }] },
   mcp_catalog_list: {},
-  mcp_fusion_dispatch: { action: "MCP_TEST", data: { assetId: "AST-MCP-TEST" } }
+  mcp_fusion_dispatch: { action: "MCP_TEST", data: { assetId: "AST-MCP-TEST" } },
+  create_styled_text: { text: "PRESTAMO AL TOQUE", stylePreset: "CHICHA_BCP" },
+  apply_image_transformation: { sourceImagePath: "samples/prestamo_base.png", outputFormat: "gif", motionEffect: "ken_burns_pan" },
+  generate_creative_copy: { product: "Préstamo al Toque BCP", channel: "AJO_INWEB" }
 };
 
 function parseToolResult(res) {
@@ -39,7 +42,7 @@ async function run() {
   assert.strictEqual(await handleJsonRpcMessage({ jsonrpc: "2.0", method: "notifications/initialized" }), null, "las notificaciones no tienen respuesta");
 
   const list = await handleJsonRpcMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  assert.strictEqual(list.result.tools.length, 12, "12 tools");
+  assert.strictEqual(list.result.tools.length, 15, "15 tools");
   assert.deepStrictEqual(Object.keys(MINIMAL_INPUTS).sort(), TOOLS.map(t => t.name).sort(), "el test cubre todas las tools");
 
   const rows = [];
@@ -76,9 +79,9 @@ async function run() {
   const lines = out.split("\n").filter(Boolean).map(l => JSON.parse(l));
   assert.strictEqual(lines.length, 3, "initialize, parse error y tools/list");
   assert.ok(lines.some(m => m.error?.code === -32700), "JSON inválido devuelve parse error");
-  assert.ok(lines.some(m => m.id === 2 && m.result.tools.length === 12));
+  assert.ok(lines.some(m => m.id === 2 && m.result.tools.length === 15));
 
-  console.log("\n✅ MCP OK: 12 tools llamadas por JSON-RPC y stdio limpio");
+  console.log("\n✅ MCP OK: 15 tools llamadas por JSON-RPC y stdio limpio");
   process.exit(0);
 }
 

@@ -42,7 +42,7 @@ const ROLE_PERMISSIONS = {
     label: "Martech Templates",
     icon: "📐",
     color: "#7C3AED",
-    tabs: ["governance", "damcraft", "catalog", "providers", "flow", "notifications", "workfront", "editor", "compositor", "whatsapp", "inapp"],
+    tabs: ["whatsapp", "inapp"],
     canApprove: false,
     canEdit: true,
     canCreatePolicies: true,

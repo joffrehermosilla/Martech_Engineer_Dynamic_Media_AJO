@@ -53,9 +53,11 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 import { renderFlowToHtml, DEFAULT_AEM_FLOW_MODEL, FLOW_TEMPLATES } from "../flow_studio/generator.mjs";
 import { flowTemplatesHandler, flowPreviewHandler, flowGenerateHandler } from "../flow_studio/routes.mjs";
-import { maskSecret, describeExecutionPolicy, getExecutionMode } from "./services/executionPolicy.mjs";
+import { maskSecret, describeExecutionPolicy, getExecutionMode, externalCallsAllowed, INTEGRATION_MODES } from "./services/executionPolicy.mjs";
 import crypto from "crypto";
 import { handleChatMessage, confirmTool, describeQuickActions, textProviderAvailable } from "./services/aiChatService.mjs";
+import { createZipBuffer, parseZipEntries } from "./services/zipUtils.mjs";
+import { searchAemAssets, publishAssetToAem } from "./services/aemAssetsAdapter.mjs";
 
 // ─── PROTECCIÓN DE RUTAS (Fase C1) ──────────────────────────────────────────
 // Toda ruta /api pasa por requireAuth, requireApiKey o el secreto del webhook,
@@ -896,6 +898,273 @@ app.post("/api/ajo/simulate-inapp", withPermission("canEdit"), async (req, res) 
   try {
     const result = await simulateInAppProposition(req.body);
     res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ─── CATALOG ZIP EXPORT, AEM DAM/CONTENT HUB & DAM CRAFT ZIP INGEST ──────────
+
+app.get("/api/catalog/:assetId/download-zip", requireAuth, async (req, res) => {
+  try {
+    const db = await getDb();
+    const asset = await db.collection("asset_catalog").findOne({ assetId: req.params.assetId });
+    if (!asset) return res.status(404).json({ error: "Asset no encontrado en el catálogo." });
+
+    const entries = [];
+    let ext = "png";
+    let assetBuffer = null;
+
+    if (asset.localFilePath && fs.existsSync(asset.localFilePath)) {
+      ext = path.extname(asset.localFilePath).replace(".", "") || "png";
+      assetBuffer = await fs.promises.readFile(asset.localFilePath);
+    } else if (asset.deliveryUrl && asset.deliveryUrl.startsWith("/damcraft/jobs/")) {
+      const localRel = path.resolve(__dirname, "../photocraft", asset.deliveryUrl.replace(/^\/damcraft\//, ""));
+      if (fs.existsSync(localRel)) {
+        ext = path.extname(localRel).replace(".", "") || "png";
+        assetBuffer = await fs.promises.readFile(localRel);
+      }
+    }
+
+    if (!assetBuffer) {
+      ext = "svg";
+      const safeTitle = String(asset.title || asset.assetId).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]));
+      const svgFallback = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450"><rect width="100%" height="100%" fill="#002A8F"/><text x="40" y="90" font-family="Arial" font-weight="bold" font-size="28" fill="#FFFFFF">${safeTitle}</text><text x="40" y="140" font-family="monospace" font-size="16" fill="#FF7800">${asset.assetId}</text></svg>`;
+      assetBuffer = Buffer.from(svgFallback, "utf-8");
+    }
+
+    entries.push({ name: `${asset.assetId}.${ext}`, data: assetBuffer });
+    entries.push({
+      name: "metadata.json",
+      data: JSON.stringify({
+        assetId: asset.assetId,
+        title: asset.title,
+        initiativeId: asset.initiativeId || "INIT-BCP-CAMP-2026-01",
+        category: asset.category || "GENERAL",
+        status: asset.status,
+        origin: asset.origin || "DAM_LOCAL",
+        deliveryUrl: asset.deliveryUrl,
+        aemUrn: asset.aemUrn || `urn:aaid:aem:${asset.assetId}`,
+        dimensions: asset.dimensions || { width: 1200, height: 628 },
+        exportedAt: new Date().toISOString(),
+        exportedBy: req.session.username
+      }, null, 2)
+    });
+
+    const zipBuf = createZipBuffer(entries);
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${asset.assetId}_bundle.zip"`);
+    res.send(zipBuf);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/catalog/:assetId/publish", withPermission("canEdit"), async (req, res) => {
+  try {
+    const { target = "AEM_DAM", environment = "DESA" } = req.body || {};
+    const result = await publishAssetToAem({
+      assetId: req.params.assetId,
+      target,
+      environment,
+      actor: req.session.username
+    });
+    res.status(result.success ? 200 : 404).json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/aem/assets/browse", requireAuth, async (req, res) => {
+  try {
+    const { q = "", target = "all", env = "DESA" } = req.query;
+    const result = await searchAemAssets({ query: String(q), target: String(target), environment: String(env) });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/damcraft/ingest-zip", withPermission("canEdit"), async (req, res) => {
+  try {
+    const { zipBase64, fileName = "package.zip", environment = "DESA", sourceSystem = "AEM_DAM" } = req.body || {};
+    if (!zipBase64) return res.status(400).json({ error: "zipBase64 es obligatorio." });
+    const cleanB64 = String(zipBase64).replace(/^data:[^;]+;base64,/, "");
+    const buf = Buffer.from(cleanB64, "base64");
+    const entries = parseZipEntries(buf);
+
+    let metadataJson = null;
+    const assets = [];
+    for (const entry of entries) {
+      const lower = entry.name.toLowerCase();
+      if (lower.endsWith("metadata.json") || lower.endsWith(".meta.json")) {
+        try { metadataJson = JSON.parse(entry.data.toString("utf-8")); } catch { /* ignore */ }
+      } else if (/\.(png|jpg|jpeg|webp|svg|gif)$/i.test(lower)) {
+        const ext = path.extname(lower).replace(".", "");
+        const mime = ext === "svg" ? "image/svg+xml" : ext === "jpg" ? "image/jpeg" : `image/${ext}`;
+        assets.push({
+          name: entry.name,
+          size: entry.size,
+          mimeType: mime,
+          dataUrl: `data:${mime};base64,${entry.data.toString("base64")}`
+        });
+      }
+    }
+
+    const initiativeId = metadataJson?.initiativeId || "INIT-BCP-CAMP-2026-01";
+    const govCheck = await validateAssetRequest(
+      initiativeId,
+      metadataJson?.intention || "PROMOTION",
+      metadataJson?.title || metadataJson?.description || `Paquete ZIP ${fileName}`,
+      metadataJson?.channel || "AJO_INWEB"
+    );
+
+    res.json({
+      success: true,
+      fileName,
+      sourceSystem,
+      environment,
+      totalFiles: entries.length,
+      fileNames: entries.map(e => e.name),
+      metadata: metadataJson,
+      governanceValidation: govCheck,
+      assets
+    });
+  } catch (err) {
+    res.status(400).json({ error: `Error procesando ZIP: ${err.message}` });
+  }
+});
+
+// ─── META WHATSAPP GRAPH API v26.0 & PIPEDREAM WEBHOOK VALIDATOR ─────────────
+
+app.post("/api/whatsapp/pipedream-validate", withPermission("canEdit"), async (req, res) => {
+  try {
+    const { webhookUrl, payload = {} } = req.body || {};
+    if (!webhookUrl) return res.status(400).json({ error: "webhookUrl de Pipedream es requerida." });
+    let parsedUrl;
+    try { parsedUrl = new URL(webhookUrl); } catch { return res.status(400).json({ error: "URL inválida." }); }
+
+    const envelope = {
+      source: "BCP_AGENT_HUB_WHATSAPP_FLOW",
+      environment: process.env.AEM_ENVIRONMENT || "DESA",
+      actor: req.session.username,
+      timestamp: new Date().toISOString(),
+      payload
+    };
+
+    if (!externalCallsAllowed()) {
+      return res.json({
+        success: true,
+        mode: INTEGRATION_MODES.SIMULATED,
+        webhookUrl: parsedUrl.origin + parsedUrl.pathname,
+        envelope,
+        notice: "Modo local activo: payload validado y registrado sin llamada externa a Pipedream. Cambia a modo AUTO/CLOUD para enviarlo en vivo."
+      });
+    }
+
+    const r = await fetch(parsedUrl.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(envelope)
+    });
+    const text = await r.text();
+    res.json({
+      success: r.ok,
+      mode: INTEGRATION_MODES.REAL,
+      httpStatus: r.status,
+      webhookUrl: parsedUrl.origin + parsedUrl.pathname,
+      responsePreview: text.slice(0, 600),
+      envelope
+    });
+  } catch (err) {
+    res.status(502).json({ success: false, error: `Error invocando Pipedream: ${err.message}` });
+  }
+});
+
+app.post("/api/whatsapp/meta-create-template", withPermission("canEdit"), async (req, res) => {
+  try {
+    const {
+      wabaId = "26836523909371492",
+      bearerToken,
+      name = "ajo_carrusel_poc_desa",
+      category = "MARKETING",
+      language = "es",
+      templateType = "CAROUSEL",
+      body = "",
+      footer = "",
+      slides = [],
+      flowMode = "STATIC",
+      flowJson = null,
+      flowEndpointUrl = "",
+      dispatchLive = false
+    } = req.body || {};
+
+    const components = [
+      { type: "BODY", text: body }
+    ];
+    if (footer) components.push({ type: "FOOTER", text: footer });
+
+    if (templateType === "CAROUSEL" && Array.isArray(slides) && slides.length > 0) {
+      components.push({
+        type: "CAROUSEL",
+        cards: slides.map((s, idx) => ({
+          components: [
+            {
+              type: "HEADER",
+              format: "IMAGE",
+              example: { header_handle: [s.metaHandle || s.imageUrl || `h:4:slide_${idx + 1}`] }
+            },
+            { type: "BODY", text: s.body || `Oferta BCP #${idx + 1}` },
+            {
+              type: "BUTTONS",
+              buttons: [{ type: "URL", text: s.buttonText || "Solicitar", url: s.buttonUrl || "https://www.viabcp.com/" }]
+            }
+          ]
+        }))
+      });
+    } else if (templateType === "FLOW") {
+      components.push({
+        type: "BUTTONS",
+        buttons: [{
+          type: "FLOW",
+          text: "Abrir Flow BCP",
+          flow_id: req.body.flowId || "bcp_flow_v73",
+          flow_action: flowMode === "DYNAMIC" ? "data_exchange" : "navigate"
+        }]
+      });
+    }
+
+    const metaPayload = { name, category, language, components };
+    const metaEndpoint = `https://graph.facebook.com/v26.0/${encodeURIComponent(wabaId)}/message_templates`;
+
+    if (dispatchLive && externalCallsAllowed() && bearerToken && !bearerToken.includes("...")) {
+      const r = await fetch(metaEndpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(metaPayload)
+      });
+      const metaRes = await r.json().catch(() => ({}));
+      return res.status(r.ok ? 200 : r.status).json({
+        success: r.ok,
+        mode: INTEGRATION_MODES.REAL,
+        endpoint: metaEndpoint,
+        metaResponse: metaRes,
+        metaPayload,
+        flowMeta: flowMode === "DYNAMIC" ? { flowMode, flowEndpointUrl, flowJson } : { flowMode, flowJson }
+      });
+    }
+
+    res.json({
+      success: true,
+      mode: INTEGRATION_MODES.SIMULATED,
+      endpoint: metaEndpoint,
+      metaPayload,
+      flowMeta: templateType === "FLOW" ? { flowMode, flowEndpointUrl, screensCount: flowJson?.screens?.length || 0 } : null,
+      notice: "Payload Meta Graph API v26.0 generado y validado. Marca 'Enviar en vivo a Meta' con token System User válido en modo AUTO/CLOUD para publicarlo."
+    });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

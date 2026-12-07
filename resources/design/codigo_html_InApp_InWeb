@@ -1,0 +1,14828 @@
+Joffre Hermosilla Salas   19:55
+¿Cómo creo y asigno un metadata schema en AEM Assets y lo asigno a la carpeta de campañas de BCP? ¿Cómo configuro el acceso y los product profiles de Content Hub para mi equipo de marketing en el banco? ¿Qué diferencia hay entre el conector nativo Workfront→AEM y usar Workfront Fusion para la gobernanza? ¿Cómo programo importaciones masivas recurrentes desde Azure Blob para los assets que dejan las agencias?
+
+Nov 19, 05:42 PM
+
+Usó 4 herramientas
+Tengo la documentación necesaria. Respondo las cuatro, aterrizadas a tu entorno de BCP (author-p187030-e1959235, Assets Ultimate).
+
+1. Crear y asignar un metadata schema a la carpeta de campañas
+En la Assets view (que es la que usas), el schema se llama Metadata Form:
+
+Entra a tu Author en la Assets view → Settings > Metadata Forms → Create.
+En el diálogo: ponle un nombre (ej. BCP-Campanas) y, si quieres partir de una base, marca Use existing form structure as template → default.
+Pulsa + para añadir una pestaña (ej. "Gobierno BCP") y arrastra componentes de campo. Por cada campo defines Label, placeholder y la metadata property (ej. bcp:canal, bcp:disclaimer, bcp:categoria). Aquí es donde codificas las reglas de tu Mandamiento como metadata real.
+Save y Close.
+Para asignarlo a la carpeta: selecciona el Metadata Form BCP-Campanas y usa la acción Apply to folder(s) (o desde la carpeta de campañas, Properties > asignar schema), apuntando a tu carpeta /content/dam/.../campanas.
+Dos reglas que te ahorran problemas:
+
+La asignación es por carpeta, no por tipo de asset: todo lo que caiga en esa carpeta (y subcarpetas) hereda el form, sin importar si es imagen, PDF o Content Fragment. Si necesitas formularios distintos, separa en carpetas distintas.
+Visibilidad para no-admins: por defecto solo los administradores ven el schema custom. Para que tu equipo de marketing/colaboradores lo vea, hay que darles jcr:read recursivo sobre la ruta del schema (/conf/global/settings/dam/adminui-extension/metadataschema). Es el error más común al desplegar esto.
+2. Configurar acceso y product profiles de Content Hub para marketing
+El acceso a Content Hub se gobierna en el Adobe Admin Console, y hay un matiz clave: activar Content Hub en Cloud Manager habilita el servicio pero NO asigna acceso a nadie automáticamente. Pasos:
+
+En Admin Console, ve a la sección de AEM as a Cloud Service y localiza la instancia dedicada de Content Hub (su nombre termina en delivery, o en configuraciones antiguas aparece como contenthub).
+Asigna los product profiles según el rol:
+Marketing que solo consume (buscar/descargar): AEM Assets Limited Users en la instancia de Delivery → acceso estándar a Content Hub.
+Quienes suben o hacen remix: AEM Assets Limited Users + AEM Users en el Author de producción.
+Administradores de Content Hub (guardar configuración del portal): AEM Assets Limited Users + AEM Administrators en el Author de producción.
+Si gestionas muchos usuarios, usa Automatic Assignment Rules en Admin Console para asignar el perfil por dominio/grupo (opcional).
+Asegúrate de que los assets estén en estado Approved — solo los aprobados aparecen en Content Hub.
+Advertencia importante: ser administrador del Admin Console no da por sí solo acceso a la UI de configuración de Content Hub; hay que asignar explícitamente los perfiles de arriba. Tu licencia Assets Ultimate incluye 250 usuarios Content Hub Limited.
+
+3. Conector nativo Workfront→AEM vs. Workfront Fusion para gobernanza
+No es "uno u otro": el nativo es la base y Fusion es la capa que añades cuando la gobernanza se vuelve compleja.
+
+Conector nativo
+Workfront Fusion
+Para BCP: empieza con el nativo para llevar metadata y assets aprobados a AEM. Añade Fusion cuando necesites exactamente lo que tu governanceEngine hace hoy: validar antes de escribir (ej. rechazar un asset si falta el disclaimer obligatorio), reconciliar los valores del "Mandamiento" con los tags de AEM, o disparar flujos hacia otros sistemas. Ojo con los guardrails de Fusion: timeout de 40 min por escenario, y no lo uses para mover archivos pesados (máx. 1 GB/archivo, 6 GB/ejecución) — para assets, sincroniza referencias, no binarios.
+
+4. Programar importaciones masivas recurrentes desde Azure Blob
+
+El Bulk Import desde Azure Blob Storage se opera desde la Admin view del Author (la Assets view solo soporta OneDrive hoy). Flujo para el caso "las agencias dejan assets":
+
+
+
+Las agencias suben los archivos al contenedor de Azure Blob acordado, respetando la estructura de carpetas (el import la conserva).
+
+En el Author, Admin view → crea una configuración de Bulk Import apuntando a ese contenedor (URI de storage + credenciales/SAS).
+
+Aplica filtros para acotar qué se importa, y usa el dry run (ejecución de prueba) + health checks para validar antes de comprometer.
+
+En vez de "Import once", configúralo como import periódico/programado: así recoge automáticamente los assets nuevos que las agencias vayan dejando.
+
+Al llegar al DAM, caen en la carpeta con el Metadata Form del punto 1, heredando la metadata de gobierno.
+
+Consideración de red para el banco: el Bulk Import necesita conectividad saliente. Si en algún momento usas S3 en vez de Azure, hay que allowlistar la IP de egress de tu entorno AEM + los rangos de Azure Storage de tu región, o el job falla. Con Azure Blob nativo esto es más directo. Para volúmenes muy grandes y recurrentes orquestados por tu Agent Hub, la vía alterna es Direct Binary Upload (@adobe/aem-upload), pero para el patrón "carpeta donde las agencias sueltan archivos", el Bulk Import programado es lo correcto.
+
+
+
+Sources:
+
+
+
+AEM Assets events for PIM integration (crear y aplicar metadata schema a carpeta)
+
+Resolving metadata schema visibility issues for non-admin users in AEMaaCS
+
+Assigning custom metadata forms only to Content Fragments (asignación por carpeta)
+
+AEM as a Cloud Service: Content Hub access after activation
+
+Approved assets aren't visible and Content Hub configuration changes can't be saved
+
+AEM users, groups and permissions
+
+Building bridges between Workfront and AEM Assets (Native Connector vs. Fusion)
+
+Scenario guardrails | Adobe Workfront Fusion
+
+Content Migration using Bulk Import Service | AEMaaCS
+
+Resolve Bulk Import job failures from S3 due to IP allowlist restrictions
+
+Try asking these for more information:
+
+
+
+¿Cómo diseño la estructura de carpetas de campañas en AEM Assets con permisos por equipo para BCP?
+
+¿Cómo configuro Automatic Assignment Rules en Admin Console para asignar Content Hub a mi dominio?
+
+¿Qué plantillas de escenario de Fusion existen para validar metadata antes de escribir en AEM?
+
+¿Cómo genero las credenciales SAS de Azure Blob para que el Bulk Import lea el contenedor de las agencias?
+
+Nov 19, 05:43 PM
+
+entonces en tu comprensión del proyecto me puedes decir de que manera podria conectarme a dam https://experience.adobe.com/?repoId=author-p187030-e1959235.adobeaemcloud.com#/@bcp/assets/searchFirst/ y https://experience.adobe.com/#/@bcp/assets/contenthub/
+
+
+
+para poder considerarlo como catalogos hechos y rehusables y tambien la idea de que usando workfront fusion y el storage se pueda implementar los codigos de iniciativa puedes darme los modos que podria usar y asi agregarlo a mi codigo y poder hacer las prueba
+
+
+
+07:52 PM
+
+
+
+Usó 2 herramientas
+
+Con la documentación ya revisada, te doy los modos de conexión concretos para que los agregues a tu Agent Hub y hagas las pruebas. Aterrizados a tu entorno author-p187030-e1959235.
+
+
+
+A. Conectarte al DAM para usarlo como catálogo reutilizable
+
+La forma soportada de que tu backend Node.js hable con AEM Assets sin interacción de usuario es OAuth Server-to-Server (grant client_credentials). Este es el modo base para todo lo demás.
+
+
+
+Setup una sola vez (Adobe Developer Console):
+
+
+
+En Developer Console, crea un proyecto y Add API → AEM Assets Author API.
+
+Método de autenticación: Server-to-Server. Esto te genera client_id, client_secret.
+
+Asocia el Product Profile correcto (ej. AEM Assets Collaborator Users – author – Program 187030). Para que el service account pueda escribir en el DAM, el perfil debe incluir permisos de escritura sobre /content/dam (grupo dam-users o perfil custom con rep:write).
+
+Habilita la comunicación del proyecto ADC en la instancia AEM.
+
+Con eso, tu código tiene cuatro modos de uso según lo que quieras hacer:
+
+
+
+Modo 1 — Catálogo por búsqueda (lo que ya probamos) Usas la Assets Author API POST /adobe/assets/search para listar/filtrar assets por categoría, estado approved, tags, etc. Es como construir tu "asset_catalog" pero contra el DAM real en vez de Mongo. Ya validamos que funciona en tu dev.
+
+
+
+Modo 2 — Metadata de un asset puntual GET https://author-p187030-e1959235.adobeaemcloud.com/adobe/assets/{assetId}/metadata donde assetId es el jcr:uuid con prefijo urn:aaid:aem:. Lo usas para enriquecer cada ítem del catálogo con su gobierno (disclaimer, canal, estado de aprobación).
+
+
+
+Modo 3 — Entrega/renditions reutilizables (Dynamic Media con OpenAPI) Las URLs de entrega que generamos antes. Sirven como "versión reutilizable por canal" de cada asset aprobado, sin duplicar.
+
+
+
+Modo 4 — Colecciones (para tu idea de "catálogos hechos y reutilizables") Existe una API de Collections (POST /collections con title, description, items[] de tipo asset). Es exactamente el concepto de catálogo agrupado. Advertencia importante: esta API es la que usa internamente Content Hub y su uso directo no está cubierto por los acuerdos de soporte de Adobe. Para tu PoC sirve; para producción, lo soportado es gestionar colecciones desde la UI de Content Hub y consumir los assets aprobados desde ahí.
+
+
+
+Autenticación en cada request (los tres headers):
+
+
+
+Authorization: Bearer <access_token> (token OAuth S2S)
+
+X-Api-Key: <client_id>
+
+X-Adobe-Accept-Experimental: 1
+
+Patrón de código para tu Agent Hub (adaptador nuevo, respetando tu Mandamiento de "secretos solo en backend"):
+
+
+
+text
+
+// aemAssetsAdapter.mjs (pseudocódigo del modo de conexión)
+
+// 1. token: POST https://ims-na1.adobelogin.com/ims/token/v3
+
+// grant_type=client_credentials, client_id, client_secret,
+
+// scope=openid,AdobeID,read_organizations,...(los que indique tu proyecto ADC)
+
+// 2. llamadas: fetch(`https://author-p187030-e1959235.adobeaemcloud.com/adobe/assets/search`,
+
+// { headers: { Authorization:`Bearer ${t}`, 'X-Api-Key':clientId,
+
+// 'X-Adobe-Accept-Experimental':'1' }})
+
+Esto encaja limpio con tu Connectivity Manager: LOCAL = Mongo de la PoC; CLOUD = este adaptador AEM; AUTO = intenta CLOUD y cae a LOCAL. No eliminas nada, agregas la ruta CLOUD.
+
+
+
+B. Workfront Fusion + storage para implementar los códigos de iniciativa
+
+Tus initiatives (con allowedChannels y mandatoryDisclaimers) pueden gobernarse con Fusion de tres modos, de menor a mayor control:
+
+
+
+Modo 1 — Sync dirigido por evento (el más simple) Un escenario de Fusion con trigger "watch records" sobre Workfront: cuando se crea/aprueba un proyecto con el código de iniciativa, Fusion escribe la metadata (canal, disclaimer) hacia tu storage y/o hacia AEM. Equivale a tu sincronización idempotente.
+
+Modo 2 — Validación/guardrails antes de escribir Fusion intercepta, valida contra las reglas de la iniciativa (ej. "¿el canal está en allowedChannels?", "¿lleva el disclaimer obligatorio?") usando el filter designer, y solo si pasa continúa al siguiente módulo. Este es el equivalente real de tu governanceEngine.
+
+
+
+
+
+
+
+Modo 3 — Orquestación multi-sistema Fusion conecta Workfront ↔ tu storage ↔ AEM ↔ (opcional otros). Usa el universal connector (HTTP/REST) para llamar a tu Agent Hub o a la Assets API. Es el modo "empresarial" de tu Mandamiento.
+
+
+
+
+
+
+
+Guardrails de Fusion que debes codificar en la prueba (son límites duros):
+
+
+
+
+
+
+
+Timeout de 40 min por escenario; blueprint máx. 5 MB (recomendado <3 MB).
+
+
+
+No muevas binarios por Fusion: máx. 1 GB por archivo y 6 GB por ejecución. Para assets sincroniza referencias/URLs, no el archivo. Los binarios van por el Bulk Import o Direct Binary Upload del DAM.
+
+
+
+Webhooks: payload máx. 5 MB, 100 req/s (devuelve 429 al excederse).
+
+
+
+Diseña escenarios por archivo/registro, no batch masivo, para no chocar con el timeout.
+
+
+
+Storage homologado: para la prueba puedes mantener Mongo como hoy, pero el patrón correcto es que el código de iniciativa viva en Workfront (como campo de formulario / registro de Planning) y que Fusion lo propague; tu storage pasa a ser caché/espejo, no la fuente de verdad. Así, cuando migres de PoC a real, cambias la fuente sin tocar el resto.
+
+
+
+
+
+
+
+Para hacer las pruebas ya
+
+
+
+Tengo conectores vivos de Workfront y de Fusion (gestión de orgs) en tu cuenta. Puedo, si quieres, montar una prueba real end-to-end:
+
+
+
+
+
+
+
+Leer en Workfront la estructura donde vivirían los códigos de iniciativa (o crear un formulario de prueba con initiativeCode, allowedChannels, mandatoryDisclaimer).
+
+
+
+Verificar contra el DAM (ya probado) los assets aprobados de esa iniciativa.
+
+
+
+Dejarte el adaptador aemAssetsAdapter.mjs escrito en tu proyecto para que lo pruebes localmente.
+
+
+
+Dime con cuál arranco. Una precisión para no asumir: el escenario de Fusion (el flujo visual con los módulos) se construye dentro de Fusion Scenario Designer, que no manipulo directamente; sí puedo prepararte el contrato (triggers, filtros, payloads) y la parte de Workfront y AEM que sí ejecuto. ¿Te preparo el adaptador de AEM en tu código y la estructura de iniciativa en Workfront como primer paso de prueba?
+
+
+
+
+
+
+
+07:52 PM
+
+
+
+Tasks
+
+27 nov
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   19:44
+D:/Datos de Usuarios/t78634/Desktop/tc1.png
+
+curl --location --request POST 'https://graph.facebook.com/v26.0/1039463512592670/media' --header 'Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD' --form 'messaging_product="whatsapp"' --form 'file=@"/D:/Datos de Usuarios/t78634/Desktop/tc1.png"'
+
+
+curl.exe -X POST "https://graph.facebook.com/v26.0/1039463512592670/media" ^
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD**" ^**
+-F messaging_product=whatsapp ^
+-F file=@"D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1039463512592670/media" ^
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" ^
+-F messaging_product=whatsapp ^
+-F file=@"D:\Datos de Usuarios\t78634\Desktop\tc4.png"
+
+
+{"id":"1518400660045115"}**
+2
+{"id":"2510546656092459"}
+3
+{"id":"3085920771614329"}
+4
+**{"id":"1087984473814598"}
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1518400660045115" ^**
+-H "Authorization: OAuth Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD**" ^**
+-H "Content-Type: image/png" ^
+-H "file_offset: 0" ^
+**--data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+curl.exe -X POST ^**
+"https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc1.png" ^
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD**"
+
+
+for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc1.png") do @echo %~zI**
+for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc2.png") do @echo %~zI
+for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc3.png") do @echo %~zI
+**for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc4.png") do @echo %~zI
+
+C:\Windows\System32>for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc1.png") do @echo %~zI**
+48611
+
+C:\Windows\System32>for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc2.png") do @echo %~zI
+43499
+
+C:\Windows\System32>for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc3.png") do @echo %~zI
+26302
+
+**C:\Windows\System32>for %I in ("D:\Datos de Usuarios\t78634\Desktop\tc4.png") do @echo %~zI
+52315
+curl.exe -k -X POST ^**
+"https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc1.png&file_length=48611&file_type=image/png" ^
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD**"**
+
+curl.exe -k -X POST ^
+"https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc1.png&file_length=48611&file_type=image/png" ^
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc1.png&file_length=48611&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc1.png&file_length=48611&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+{"id":"upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA"}
+
+C:\Windows\System32>
+
+
+
+curl.exe -k -X POST ^
+
+"https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA" ^
+
+-H "Authorization: OAuth TU_TOKEN" ^
+
+-H "file_offset: 0" ^
+
+-H "Content-Type: image/png" ^
+
+**--data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+
+
+curl.exe -k -X POST ^**
+
+"https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA" ^
+
+-H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" ^
+
+-H "file_offset: 0" ^
+
+-H "Content-Type: image/png" ^
+
+--data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjFlNWYwMWZmLWU5ZmQtNDE0ZS1iZDcwLTQ3M2FlYzM0ZjA3Yz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDg2MTEmZmlsZV9uYW1lPXRjMS5wbmc=?sig=ARYbeDIrmEaAIaUtqcA" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc1.png"
+
+{"h":"4:dGMxLnBuZw==:aW1hZ2UvcG5n:ARao0ieHBdmuiyl-TRZwPrfBGK02fmhOMFi7kq6bvlpAQ7iBIL2UYoqOh8PQ92lt_G7yNdvGscLwnsBQGCeAfWqTM2NAtLbYkkLjgae16cn4gg:e:1789951298:1498231388313526:61589677501754:ARa_6U-io3hFNFNQLQE"}
+
+C:\Windows\System32>
+
+
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc2.png&file_length=43499&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc2.png&file_length=43499&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc2.png&file_length=43499&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+{"id":"upload:MTphdHRhY2htZW50OjRhZTUwNDJlLWE5ZDgtNDc2YS04YTY1LTEzZTNhNjYyMzk4Mj9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDM0OTkmZmlsZV9uYW1lPXRjMi5wbmc=?sig=ARZOFFoEzK3yoQQzPhM"}
+
+C:\Windows\System32>
+
+
+
+
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjRhZTUwNDJlLWE5ZDgtNDc2YS04YTY1LTEzZTNhNjYyMzk4Mj9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDM0OTkmZmlsZV9uYW1lPXRjMi5wbmc=?sig=ARZOFFoEzK3yoQQzPhM" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc2.png"
+
+
+
+{"id":"upload:MTphdHRhY2htZW50OjRhZTUwNDJlLWE5ZDgtNDc2YS04YTY1LTEzZTNhNjYyMzk4Mj9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDM0OTkmZmlsZV9uYW1lPXRjMi5wbmc=?sig=ARZOFFoEzK3yoQQzPhM"}
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjRhZTUwNDJlLWE5ZDgtNDc2YS04YTY1LTEzZTNhNjYyMzk4Mj9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NDM0OTkmZmlsZV9uYW1lPXRjMi5wbmc=?sig=ARZOFFoEzK3yoQQzPhM" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc2.png"
+
+{"h":"4:dGMyLnBuZw==:aW1hZ2UvcG5n:ARbn53ZlOoIC_DhX9qP9gX6PDWX38tEvG96DbLf0z2N7Q-qgY69pZBazvJ62wnFscYAAUD_9-IGq7-r9fPfE_B0R6dNmIYotYTSulRHVRLmBaQ:e:1789951629:1498231388313526:61589677501754:ARY6lvVnUyUGiJu7Fiw"}
+
+C:\Windows\System32>
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc3.png&file_length=26302&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc3.png&file_length=26302&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+
+
+
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc3.png&file_length=26302&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+{"id":"upload:MTphdHRhY2htZW50OmIyNmI2NjQyLTJiYTgtNDllNC04ZGRlLTM2N2E5YTBmNzZhOT9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9MjYzMDImZmlsZV9uYW1lPXRjMy5wbmc=?sig=ARYSLEJDl5xPAzuZj2I"}
+
+
+
+C:\Windows\System32>
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OmIyNmI2NjQyLTJiYTgtNDllNC04ZGRlLTM2N2E5YTBmNzZhOT9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9MjYzMDImZmlsZV9uYW1lPXRjMy5wbmc=?sig=ARYSLEJDl5xPAzuZj2I" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc3.png"
+
+
+
+
+
+
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OmIyNmI2NjQyLTJiYTgtNDllNC04ZGRlLTM2N2E5YTBmNzZhOT9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9MjYzMDImZmlsZV9uYW1lPXRjMy5wbmc=?sig=ARYSLEJDl5xPAzuZj2I" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc3.png"
+
+
+
+{"h":"4:dGMzLnBuZw==:aW1hZ2UvcG5n:ARYLZRXlgPgikzqoK89R1naRywy9SSHTik2IUg5bb0nsV4TLOoz-S_A2oWNjopDWZEvLMvvoqSwatxI40RhcBljSSmTE8dEW-XKpkxDEk3ThUA:e:1789951861:1498231388313526:61589677501754:ARZamMRNWz5jFrqLNYQ"}
+
+
+
+C:\Windows\System32>
+
+
+
+
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc4.png&file_length=52315&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+
+
+
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/1498231388313526/uploads?file_name=tc4.png&file_length=52315&file_type=image/png" -H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+{"id":"upload:MTphdHRhY2htZW50OjY5MTI2MmYzLTE1MzUtNDM0ZS05NWNlLTI0ODY0YWJmMThlMz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NTIzMTUmZmlsZV9uYW1lPXRjNC5wbmc=?sig=ARZXuQ-wbDDPdvtZIRg"}
+
+
+
+C:\Windows\System32>
+
+
+
+
+
+
+
+curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjY5MTI2MmYzLTE1MzUtNDM0ZS05NWNlLTI0ODY0YWJmMThlMz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NTIzMTUmZmlsZV9uYW1lPXRjNC5wbmc=?sig=ARZXuQ-wbDDPdvtZIRg" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc4.png"
+
+
+
+
+
+
+
+C:\Windows\System32>curl.exe -k -X POST "https://graph.facebook.com/v26.0/upload:MTphdHRhY2htZW50OjY5MTI2MmYzLTE1MzUtNDM0ZS05NWNlLTI0ODY0YWJmMThlMz9maWxlX3R5cGU9aW1hZ2UlMkZwbmcmZmlsZV9sZW5ndGg9NTIzMTUmZmlsZV9uYW1lPXRjNC5wbmc=?sig=ARZXuQ-wbDDPdvtZIRg" -H "Authorization: OAuth EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD" -H "file_offset: 0" -H "Content-Type: image/png" --data-binary "@D:\Datos de Usuarios\t78634\Desktop\tc4.png"
+
+
+
+{"h":"4:dGM0LnBuZw==:aW1hZ2UvcG5n:ARYwBBpGzwkIm9YRsf1t99fnPZiGxtsRMI-DSvYIAX4HY4RcX3Y6L7Cal2es94DOlUsFAPpOYgBSc__bqonMhyOTmaS_S04UOwvFsPID0-SBLg:e:1789952143:1498231388313526:61589677501754:ARbFDwHJrSTVtGaZIfk"}
+
+
+
+C:\Windows\System32>
+
+
+
+
+
+
+
+curl -X GET \
+
+
+
+"https://graph.facebook.com/v26.0/26836523909371492/message_templates?name=ajo_carrusel_poc_desa" \
+
+
+
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+
+
+
+
+
+
+
+
+
+
+curl -X GET \
+
+
+
+"https://graph.facebook.com/v26.0/26836523909371492/message_templates?name=ajo_carrusel_poc_desa" \
+
+
+
+-H "Authorization: Bearer EAAVSoi2xF7YBR6P82OLIKJR7WtEDJIZB98ZB0q7RbhDKJ5AawrcBU2ZB4YdZADSlTmDU46jVJyDXuEiZCTM1nyGBvB4S1ZCTqbqBK36ZB2a5ucvx74bUjHf0rtLd9ZC5JH8rQiLjjDPidbkB2fHZC3hFWXnkkoETD05BrszufquvkXwK04ZAQ1AVnBOIOVA6rSuzZAHPwZDZD"
+
+28 nov
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   9:53
+https://certification.adobe.com/easy-proctor/download/process-tracker/windows
+
+Adobe ID
+auth.services.adobe.com
+Adobe ID
+https://certification.adobe.com/easy-proctor/system-check
+
+Adobe ID
+auth.services.adobe.com
+Adobe ID
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   16:37
+https://developers.facebook.com/apps/1498231388313526/webhooks/?business_id=942077048568433&view=whatsapp_business_account
+
+Meta for Business (formerly Facebook for Business)
+business.facebook.com
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   20:15
+{
+ "wamid": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "wamid.EJEMPLO"
+ },
+ "recipient": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "51999999999"
+ },
+ "waId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "51999999999"
+ },
+ "messageStatus": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "accepted"
+ },
+ "profileId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "123456"
+ },
+ "namespace": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "CICID"
+ },
+ "journeyId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "journey-id-ejemplo"
+ },
+ "journeyVersionId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "version-id-ejemplo"
+ },
+ "journeyVersionName": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "Journey WhatsApp TEST"
+ },
+ "journeyInstanceId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "instancia-ejemplo"
+ },
+ "journeyNodeId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "nodo-envio-ejemplo"
+ },
+ "journeyNodeName": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "CA1_Meta_WhatsApp"
+ },
+ "journeyActionId": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "accion-envio-ejemplo"
+ },
+ "journeyActionName": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "CA1_Meta_WhatsApp"
+ },
+ "templateName": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "o_cef_mm_p_automatico_util_v3"
+ },
+ "templateCategory": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "MARKETING"
+ },
+ "sandboxName": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "des"
+ },
+ "type": {
+ "toBeMapped": true,
+ "dataType": "string",
+ "label": "CUSTOM"
+ }
+}
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   20:16
+{
+ 
+"correlationId": "string",
+ "wamid": "string",
+ "status": "string",
+ "elapsedMs": "integer"
+}
+
+30 nov
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   13:54
+@event{Tracking_Whatsapp._bcp.messaging.whatsapp.message.wamId} == @action{Whatsapp_envio_cef_paso3.messages.at(0).id}
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   13:55
+{"authoringFormatVersion":"2.0","orgId":"540F2C4B5DE59DB80A495E4C@AdobeOrg","nodes":[],"edges":[],"pasteMode":"canvasV2MultiSelect","parentJourneyData":{"hasInlineCampaigns":true,"uid":"a4737f33-6b8c-4ed6-abbb-09bd98cef8ed","sandboxName":"dev"}}
+
+@event{Tracking_Whatsapp._bcp.messaging.whatsapp.tracking.reply} == "Conocer más"
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   18:58
+https://pipedream.com/@unmsmedu3/projects/proj_N9sY6dr/untitled-workflow-6-5-2026-10-42-am-p_7NCY7AY/inspect
+
+Hoy
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   9:19
+Haz clic o presiona en pulsa Intro (Enter) para mostrar la vista previa de la imagen
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   11:09
+<!doctype html>
+<html><head><​meta type="templateZone" name="default" label="Default" classname="body" definition="[&quot;CloseBtn&quot;, &quot;Image&quot;, &quot;Text&quot;, &quot;Buttons&quot;]">
+
+
+
+ <​script id="webviewDetectScript" type="text/javascript">
+(function() {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add('webview');
+ }
+})();
+<​/script>
+ <​meta charset="UTF-8">
+ <title>Hola InApp Carousel Banner</title>
+ <​style>
+ body {
+ margin: 0;
+ background: #111;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ height: 100vh;
+ font-family: Arial;
+ }
+
+ .banner {
+ width: 320px;
+ height: 620px;
+ background: linear-gradient(180deg, hashtag#ff7a3d, hashtag#ff5e3a);
+ border-radius: 28px;
+ overflow: hidden;
+ position: relative;
+ }
+
+ .header {
+ background: hashtag#fff;
+ margin: 16px;
+ border-radius: 14px;
+ padding: 10px;
+ display: flex;
+ gap: 10px;
+ }
+
+ .header img {
+ width: 40px;
+ }
+
+ .carousel {
+ position: absolute;
+ top: 110px;
+ width: 100%;
+ height: 420px;
+ overflow: hidden;
+ }
+
+ .slides {
+ display: flex;
+ height: 100%;
+ transition: transform 0.5s ease;
+ }
+
+ .slide {
+ min-width: 100%;
+ height: 100%;
+ }
+
+ .slide img,
+ .slide video {
+ width: 100%;
+ height: 100%;
+ object-fit: cover;
+ }
+
+ /* dinámico */
+ .dynamic-slide {
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ }
+
+ .card {
+ background: white;
+ padding: 16px;
+ border-radius: 16px;
+ width: 85%;
+ }
+
+ .cta {
+ position: absolute;
+ bottom: 0;
+ width: 100%;
+ height: 95px;
+ background: hashtag#f3e1d6;
+ border-radius: 40px 40px 0 0;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ }
+
+ .dots {
+ display: flex;
+ gap: 8px;
+ }
+
+ .dot {
+ width: 40px;
+ height: 40px;
+ border-radius: 50%;
+ overflow: hidden;
+ opacity: .5;
+ transform: scale(.8);
+ }
+
+ .dot img {
+ width: 100%;
+ height: 100%;
+ object-fit: cover;
+ }
+
+ .dot.active {
+ opacity: 1;
+ transform: scale(1.2);
+ border: 2px solid white;
+ }
+ <​/style>
+<​style id="editor-styles">
+ .progressBar-title {
+ animation: delayedShow 0s 0.3s forwards;
+ opacity: 0;
+ }
+
+ .progressBar {
+ background-color: rgb(225, 225, 225);
+ color: rgb(75, 75, 75);
+ height: 6px;
+ overflow: hidden;
+ width: 192px;
+ border-radius: 3px;
+ z-index: 1;
+ margin: 5px;
+ animation: delayedShow 0s 0.3s forwards;
+ opacity: 0;
+ }
+
+ .progressBar-fill {
+ height: 6px;
+ position: relative;
+ width: 136px;
+ background-color: hashtag#1473e6;
+
+ will-change: transform;
+ transition: width 1s;
+ transition-timing-function: ease;
+ animation: indeterminate-loop-ltr 1s infinite;
+ animation-timing-function: ease;
+ }
+
+ @keyframes delayedShow {
+ to {
+ opacity: 1;
+ }
+ }
+
+ @keyframes indeterminate-loop-ltr {
+ from {
+ transform: translate(-136px);
+ }
+ to {
+ transform: translate(192px);
+ }
+ }
+
+ hashtag#loadingErrorMsg {
+ color: hashtag#ff0000;
+ font-weight: bold;
+ }
+<​/style></head>
+
+<body>
+
+ <div class="banner">
+
+ <div class="header">
+ <img src="https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:84b9ce32-fff3-43b2-889a-5b951165a738/as/1778536461_pasos 2.avif?width=1024&amp;quality=65&amp;assetName=1778536461_pasos 2.gif">
+ <div>
+ <strong>Hola {{profile.person.name.firstName}}, FELICITACIONES POR LA EXCELENTE EXPOSICIÔN
+
+ </strong></div><strong>
+ </strong></div><strong>
+
+ <div class="carousel">
+ <div class="slides" id="slides">
+
+ <!-- ✅ VIDEO BIEN HECHO -->
+ <div class="slide" data-thumb="https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:4e9c6493-78fe-4897-9899-cae6e14df5cb/as/CEF-REG-V2.avif?width=200">
+ <a> adbinapp://dismiss?interaction=clicked Slide A - Video Registro </a>
+ <video autoplay="" muted="" loop="" playsinline="">
+ <source src="https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:285ccb08-1d3a-4b6f-bd31-0d461b46b2a2/renditions/original/as/video_generado.mp4">
+ </video>
+
+
+ </div>
+
+ <!-- IMG 1 -->
+ <div class="slide">
+ <a> adbinapp://dismiss?interaction=clicked Slide B - CEF PDH
+ <img src="https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:64012564-d3d4-46ab-af25-c329a0f2a4b8/as/CEF-PDH-V2.avif?width=1024&amp;quality=65&amp;assetName=CEF-PDH-V2.png">
+
+ </a></div>
+
+ <!-- IMG 2 -->
+ <div class="slide"><a>
+ adbinapp://dismiss?interaction=clicked Slide C - Tarjeta</a> 
+ <img src=" https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:c000473e-3510-4b29-8cef-8170a224643b/as/T3 - TC.avif?width=1024&amp;quality=65&amp;assetName=T3 - TC.png ">
+
+</div>
+
+<!-- IMG 3 -->
+
+<div class="slide"><a>
+
+adbinapp://dismiss?interaction=clicked Slide D - Pasos
+
+<img src=" https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:84b9ce32-fff3-43b2-889a-5b951165a738/as/1778536461_pasos 2.avif?width=1024&amp;quality=65&amp;assetName=1778536461_pasos 2.gif">
+
+
+
+</a></div></div></div>
+
+
+
+<div class="cta">
+
+<div class="dots" id="dots"></div>
+
+</div>
+
+<​script>
+
+
+
+function trackAJO(eventName, itemName) {
+
+
+
+try {
+
+
+
+if (window.alloy) {
+
+
+
+alloy("sendEvent", {
+
+xdm: {
+
+eventType: eventName,
+
+web: {
+
+webInteraction: {
+
+name: itemName,
+
+type: "other"
+
+}
+
+}
+
+}
+
+});
+
+
+
+}
+
+
+
+} catch (e) {
+
+
+
+console.log("Tracking Error", e);
+
+
+
+}
+
+
+
+}
+
+
+
+const slides = document.getElementById('slides');
+
+const items = document.querySelectorAll('.slide');
+
+const dotsContainer = document.getElementById('dots');
+
+
+
+let index = 0;
+
+
+
+/* Impresión del carrusel */
+
+trackAJO(
+
+"carouselImpression",
+
+"inapp-carousel"
+
+);
+
+
+
+/* Construcción de dots */
+
+items.forEach((item, i) => {
+
+
+
+const dot = document.createElement('div');
+
+
+
+dot.classList.add('dot');
+
+
+
+const img = document.createElement('img');
+
+
+
+const thumb = item.getAttribute('data-thumb');
+
+
+
+if (thumb) {
+
+
+
+img.src = thumb;
+
+
+
+} else {
+
+
+
+const slideImage = item.querySelector('img');
+
+
+
+img.src = slideImage
+
+? slideImage.src
+
+: 'https://via.placeholder.com/100?text=SLIDE';
+
+
+
+}
+
+
+
+dot.appendChild(img);
+
+
+
+/* click en miniatura */
+
+dot.onclick = () => {
+
+
+
+trackAJO(
+
+"carouselDotClick",
+
+"dot_" + i
+
+);
+
+
+
+index = i;
+
+
+
+update();
+
+
+
+};
+
+
+
+dotsContainer.appendChild(dot);
+
+
+
+/* click en slide */
+
+item.addEventListener("click", () => {
+
+
+
+trackAJO(
+
+"carouselSlideClick",
+
+"slide_" + i
+
+);
+
+
+
+});
+
+
+
+});
+
+
+
+const dots = document.querySelectorAll('.dot');
+
+
+
+function update() {
+
+
+
+slides.style.transform =
+
+`translateX(-${index * 100}%)`;
+
+
+
+dots.forEach(dot => {
+
+
+
+dot.classList.remove('active');
+
+
+
+});
+
+
+
+if (dots[index]) {
+
+
+
+dots[index].classList.add('active');
+
+
+
+}
+
+
+
+/* visualizar slide */
+
+trackAJO(
+
+"carouselSlideView",
+
+"slide_" + index
+
+);
+
+
+
+/* control videos */
+
+document
+
+.querySelectorAll("video")
+
+.forEach(video => {
+
+
+
+video.pause();
+
+video.currentTime = 0;
+
+
+
+});
+
+
+
+const activeVideo =
+
+items[index].querySelector("video");
+
+
+
+if (activeVideo) {
+
+
+
+activeVideo.play();
+
+
+
+trackAJO(
+
+"videoPlay",
+
+"slide_" + index
+
+);
+
+
+
+}
+
+
+
+}
+
+
+
+/* autoplay */
+
+setInterval(() => {
+
+
+
+index =
+
+(index + 1) %
+
+items.length;
+
+
+
+update();
+
+
+
+}, 3000);
+
+
+
+update();
+
+
+
+<​/script>
+
+
+
+
+
+
+
+</strong></div></body></html>
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   11:11
+<!doctype html>
+<html>
+
+<head>
+ <​script id="webviewDetectScript" type="text/javascript">
+ (function () {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add("webview");
+ }
+ })();
+ <​/script>
+
+ <​script id="runtimeProbeScript" type="text/javascript">
+ (function () {
+ try {
+ document.documentElement.setAttribute("data-piloto-script", "head-ran");
+ console.log("[piloto] head script executed");
+
+ function getDigitalDataTarget() {
+ try {
+ if (window.parent && window.parent.digitalData && typeof window.parent.digitalData.push === "function") {
+ return window.parent.digitalData;
+ }
+ } catch (error) {
+ console.log("[piloto] parent digitalData blocked", error);
+ }
+
+ if (window.digitalData && typeof window.digitalData.push === "function") {
+ return window.digitalData;
+ }
+
+ return null;
+ }
+
+ function pushTracking(kind, label) {
+ var target = getDigitalDataTarget();
+
+ if (!target) {
+ console.log("[piloto] tracking skipped: digitalData unavailable", kind, label);
+ return;
+ }
+
+ var eventName = kind === "view" ? "trackPromotionView" : "trackPromotionClick";
+
+ target.push({
+ promotion: {
+ name: "BMO - Biometria facial - InApp",
+ creative: kind,
+ position: label
+ },
+ event: eventName
+ });
+
+ console.log("[piloto] tracking sent", kind, label);
+ }
+
+ function initCarousel() {
+ var root = document.querySelector("[data-carousel-root='true']");
+ if (!root) {
+ return false;
+ }
+
+ var slideCopy = [
+ {
+ topTitle: "Biometria facial",
+ headline: "Valida tus operaciones en segundos",
+ subhead: "En tu nueva Banca Móvil confirmas tus operaciones con tu rostro o huella."
+ },
+ {
+ topTitle: "Mi Gurú financiero",
+ headline: "Entiende cómo se mueve tu dinero",
+ subhead: "Con Mi Gurú Financiero ves en un solo lugar tus ingresos y gastos por categorias."
+ },
+ {
+ topTitle: "AsesorIA",
+ headline: "Y si tienes dudas, preguntale a AsesorIA",
+ subhead: "Resuelve tus consultas sobre productos y operaciones del BCP en una conversacion."
+ }
+ ];
+
+ var imageZone = root.querySelector(".image");
+ var textZone = root.querySelector(".text");
+
+ if (!imageZone || !textZone) {
+ return false;
+ }
+
+ if (!root.__zonesHydrated) {
+ imageZone.innerHTML = [
+ '<h3>Biometria facial</h3>',
+ '<div class="slides">',
+ ' <div data-slide-index="0">',
+ ' <img src="https://www.viabcp.com/wcm/connect/a1d63b6f-09a0-471e-b35d-c2d60fc20d7d/_bmo3_slide3.png?MOD=AJPERES&attachment=false&id=1795476167539" alt="Slide 1 biometria facial">',
+ ' </div>',
+ ' <div data-slide-index="1" hidden>',
+ ' <img src="https://www.viabcp.com/wcm/connect/a6040bc1-686b-470a-b922-9d1a948b7817/_bmo3_slide2v2.png?MOD=AJPERES&attachment=false&id=1795495929491" alt="Slide 2 biometria facial">',
+ ' </div>',
+ ' <div data-slide-index="2" hidden>',
+ ' <img src="https://www.viabcp.com/wcm/connect/a1d63b6f-09a0-471e-b35d-c2d60fc20d7d/_bmo3_slide3.png?MOD=AJPERES&attachment=false&id=1795476167539" alt="Slide 3 biometria facial">',
+ ' </div>',
+ '</div>'
+ ].join("");
+
+ textZone.innerHTML = [
+ '<h2>Valida tus operaciones en segundos</h2>',
+ '<p>En tu nueva Banca Movil confirmas tus operaciones con tu rostro o huella.</p>',
+ '<div class="dots">',
+ ' <button type="button" data-dot-index="0" aria-current="true" aria-label="Ir al slide 1"></button>',
+ ' <button type="button" data-dot-index="1" aria-label="Ir al slide 2"></button>',
+ ' <button type="button" data-dot-index="2" aria-label="Ir al slide 3"></button>',
+ '</div>',
+ // '<div class="debug">slide=1 | cdp=na</div>'
+ ].join("");
+
+ root.__zonesHydrated = true;
+ console.log("[piloto] zones hydrated");
+ }
+
+ var slides = imageZone.querySelectorAll(".slides > [data-slide-index]");
+ var dots = textZone.querySelectorAll("[data-dot-index]");
+ var debug = textZone.querySelector(".debug");
+ var topTitle = imageZone.querySelector("h3");
+ var headline = textZone.querySelector("h2");
+ var subhead = textZone.querySelector("p");
+ var cta = root.querySelector(".buttons .button") || root.querySelector(".buttons a");
+
+ function updateDebug(index, tag) {
+ if (debug) {
+ debug.textContent = "slide=" + (index + 1) + " | " + tag;
+ }
+ }
+
+ function setSlide(index, trackView) {
+ if (!slides.length || !dots.length) {
+ return;
+ }
+
+ var copy = slideCopy[index] || slideCopy[0];
+
+ for (var i = 0; i < slides.length; i += 1) {
+ var active = i === index;
+ slides[i].hidden = !active;
+ dots[i].setAttribute("aria-current", active ? "true" : "false");
+ }
+
+ if (topTitle && copy.topTitle) {
+ topTitle.textContent = copy.topTitle;
+ }
+
+ if (headline && copy.headline) {
+ headline.textContent = copy.headline;
+ }
+
+ if (subhead && copy.subhead) {
+ subhead.textContent = copy.subhead;
+ }
+
+ if (trackView) {
+ pushTracking("view", "slide_" + (index + 1));
+ updateDebug(index, "view");
+ } else {
+ updateDebug(index, "ready");
+ }
+
+ console.log("[piloto] setSlide", index + 1);
+ }
+
+ for (var j = 0; j < dots.length; j += 1) {
+ (function (dotIndex) {
+ dots[dotIndex].addEventListener("click", function (event) {
+ event.preventDefault();
+ event.stopPropagation();
+ setSlide(dotIndex, true);
+ pushTracking("click", "dot_" + (dotIndex + 1));
+ updateDebug(dotIndex, "dot-click");
+ console.log("[piloto] dot click", dotIndex + 1);
+ });
+ })(j);
+ }
+
+ if (cta && !cta.__bound) {
+ cta.addEventListener("click", function () {
+ pushTracking("click", "cta_explorar");
+ console.log("[piloto] cta click");
+ });
+ cta.__bound = true;
+ }
+
+setSlide(0, false);
+
+pushTracking("view", "inapp_impression");
+
+pushTracking("view", "slide_1");
+
+updateDebug(0, "impression");
+
+console.log("[piloto] carousel initialized");
+
+return true;
+
+}
+
+
+
+var tries = 0;
+
+var maxTries = 30;
+
+var timer = setInterval(function () {
+
+tries += 1;
+
+if (initCarousel() || tries >= maxTries) {
+
+clearInterval(timer);
+
+}
+
+}, 250);
+
+
+
+document.addEventListener("DOMContentLoaded", initCarousel);
+
+window.addEventListener("load", initCarousel);
+
+} catch (error) {
+
+console.log("[piloto] head script error", error);
+
+}
+
+})();
+
+<​/script>
+
+
+
+<​meta type="templateProperties" name="modal" label="adobe-label:modal" icon="adobe-icon:modal">
+
+<​meta type="templateZone" name="default" label="Default" classname="body"
+
+definition="[ &quot;Image&quot;, &quot;Text&quot;, &quot;Buttons&quot;]">
+
+
+
+<​meta type="templateDefaultAnimations" displayanimation="top" dismissanimation="top">
+
+<​meta type="templateDefaultSize" width="100" height="100">
+
+<​meta type="templateDefaultPosition" verticalalign="center" verticalinset="0" horizontalalign="center" horizontalinset="0">
+
+<​meta type="templateDefaultGesture">
+
+<​meta type="templateDefaultUiTakeover" enable="true">
+
+
+
+<​meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<​meta charset="UTF-8">
+
+
+
+<​style>
+
+html,
+
+body {
+
+margin: 0;
+
+padding: 0;
+
+width: 100%;
+
+height: 100%;
+
+overflow: hidden;
+
+font-family: 'Flexo', adobe-clean, 'Source Sans 3', 'Source Sans Pro',
+
+-apple-system, BlinkMacSystemFont, 'Segoe UI',
+
+Roboto, sans-serif;
+
+}
+
+
+
+.body.fullscreen {
+
+position: relative;
+
+width: 100%;
+
+height: 100%;
+
+display: flex;
+
+flex-direction: column;
+
+align-items: center;
+
+justify-content: flex-start;
+
+padding: 0;
+
+background: hashtag#ffffff;
+
+overflow: hidden;
+
+box-sizing: border-box;
+
+}
+
+
+
+.body.fullscreen::before {
+
+content: "";
+
+position: absolute;
+
+top: 0;
+
+left: 0;
+
+right: 0;
+
+bottom: 0;
+
+background:
+
+radial-gradient(69.7% 78.16% at 9.6% 42%, rgba(255, 98, 0, 0.9) 0%, rgba(255, 98, 0, 0) 62%),
+
+radial-gradient(114.65% 114.65% at 100% -18.51%, rgba(0, 48, 179, 0.94) 35%, rgba(0, 36, 130, 0) 90.87%),
+
+radial-gradient(43.83% 45.47% at 74.4% 40%, rgba(10, 71, 240, 0.68) 0%, rgba(0, 26, 75, 0.84) 100%),
+
+linear-gradient(180deg, hashtag#0a2d86 0%, hashtag#123ea8 42%, rgba(18, 62, 168, 0) 72%);
+
+pointer-events: none;
+
+z-index: 0;
+
+}
+
+
+
+.body.fullscreen::after {
+
+content: "";
+
+position: absolute;
+
+top: 0;
+
+left: 0;
+
+right: 0;
+
+bottom: 0;
+
+background: linear-gradient(
+
+180deg,
+
+rgba(255, 255, 255, 0) 34%,
+
+rgba(255, 255, 255, 0.72) 48%,
+
+rgba(255, 255, 255, 0.9) 55%,
+
+hashtag#ffffff 100%
+
+);
+
+pointer-events: none;
+
+z-index: 0;
+
+}
+
+
+
+.body.fullscreen > * {
+
+position: relative;
+
+z-index: 1;
+
+}
+
+
+
+.closeBtn {
+
+display: none;
+
+position: absolute;
+
+top: 14px;
+
+right: 14px;
+
+z-index: 20;
+
+border: 0;
+
+background: transparent;
+
+}
+
+
+
+.btnClose svg {
+
+width: 24px;
+
+height: 24px;
+
+}
+
+
+
+.image {
+
+width: 100%;
+
+max-width: 420px;
+
+margin-top: 50px;
+
+margin-bottom: 50px;
+
+display: flex;
+
+flex-direction: column;
+
+justify-content: center;
+
+align-items: center;
+
+padding: 0 16px;
+
+box-sizing: border-box;
+
+}
+
+
+
+.slides {
+
+width: 100%;
+
+max-width: 400px;
+
+min-height: 250px;
+
+display: flex;
+
+align-items: center;
+
+justify-content: center;
+
+}
+
+
+
+.slides > [data-slide-index] {
+
+display: none;
+
+width: 100%;
+
+text-align: center;
+
+width: 400px;
+
+height: auto;
+
+/* border-radius: 20px; */
+
+overflow: hidden;
+
+/* box-shadow: 0 16px 24px rgba(5, 33, 97, 0.18); */
+
+/* background: hashtag#fff; */
+
+}
+
+
+
+.slides > [data-slide-index]:not([hidden]) {
+
+display: block;
+
+}
+
+
+
+.slide img {
+
+width: 100%;
+
+height: auto;
+
+display: block;
+
+}
+
+
+
+.text {
+
+width: 100%;
+
+max-width: 380px;
+
+margin-top: 8px;
+
+display: flex;
+
+flex-direction: column;
+
+align-items: center;
+
+gap: 12px;
+
+padding: 0 18px;
+
+box-sizing: border-box;
+
+text-align: center;
+
+}
+
+
+
+.image h3 {
+
+margin: 0 0 50px;
+
+color: hashtag#ffffff;
+
+font-size: 36px;
+
+line-height: 38px;
+
+font-weight: 600;
+
+text-align: center;
+
+letter-spacing: 0.2px;
+
+color: var(--text-static-regular-on_dark, hashtag#FFF);
+
+text-align: center;
+
+
+
+/* M/heading-4 */
+
+font-family: var(--font_family-brand, Flexo);
+
+font-size: var(--font_size-regular, 16px);
+
+font-style: normal;
+
+font-weight: var(--font_weight-medium, 550);
+
+line-height: var(--line_height-medium, 24px); /* 150% */
+
+letter-spacing: var(--letter_spacing-none, 0);
+
+}
+
+.text h2 {
+
+
+
+margin: 5px 0 0;
+
+
+
+color: hashtag#051c4a;
+
+
+
+text-align: center;
+
+
+
+font-size: 52px;
+
+
+
+font-weight: 700;
+
+
+
+line-height: 56px;
+
+
+
+letter-spacing: 0.2px;
+
+
+
+overflow: hidden;
+
+
+
+color: var(--text-static-regular-primary, #071525);
+
+
+
+text-align: center;
+
+
+
+text-overflow: ellipsis;
+
+
+
+
+
+
+
+/* M/heading-2 */
+
+
+
+font-family: var(--font_family-brand, Flexo);
+
+
+
+font-size: var(--font_size-large, 24px);
+
+
+
+font-style: normal;
+
+
+
+font-weight: var(--font_weight-medium, 550);
+
+
+
+line-height: var(--line_height-xlarge, 32px); /* 133.333% */
+
+
+
+letter-spacing: var(--letter_spacing-none, 0);
+
+
+
+}
+
+
+
+
+
+
+
+.text p {
+
+
+
+margin: 5px 0;
+
+
+
+color: hashtag#0f2959;
+
+
+
+text-align: center;
+
+
+
+font-size: 22px;
+
+
+
+font-weight: 500;
+
+
+
+line-height: 30px;
+
+
+
+overflow: hidden;
+
+
+
+font-family: "Segoe UI", sans-serif;
+
+
+
+color: var(--text-static-regular-primary, #071525);
+
+
+
+text-align: center;
+
+
+
+text-overflow: ellipsis;
+
+
+
+
+
+
+
+/* L/body-small */
+
+
+
+/* font-family: var(--font_family-supportive, "Source Sans 3"); */
+
+
+
+font-size: var(--font_size-regular, 16px);
+
+
+
+font-style: normal;
+
+
+
+font-weight: var(--font_weight-regular, 400);
+
+
+
+line-height: var(--line_height-medium, 24px); /* 150% */
+
+
+
+}
+
+
+
+
+
+
+
+.dots {
+
+
+
+display: flex;
+
+
+
+gap: 10px;
+
+
+
+column-gap: 10px;
+
+
+
+align-items: center;
+
+
+
+justify-content: center;
+
+
+
+}
+
+
+
+
+
+
+
+.dots [data-dot-index] {
+
+
+
+width: 10px;
+
+
+
+height: 10px;
+
+
+
+border-radius: 999px;
+
+
+
+border: 0;
+
+
+
+background: hashtag#b7beca;
+
+
+
+cursor: pointer;
+
+
+
+padding: 0;
+
+
+
+}
+
+
+
+/* Fallback for WebViews that do not honor flex gap reliably */
+
+
+
+.dots [data-dot-index] + [data-dot-index] {
+
+
+
+margin-left: 10px;
+
+
+
+}
+
+
+
+
+
+
+
+.dots [data-dot-index][aria-current="true"] {
+
+
+
+width: 28px;
+
+
+
+background: hashtag#0a47f0;
+
+
+
+}
+
+
+
+
+
+
+
+.buttons {
+
+
+
+margin-top: auto;
+
+
+
+margin-bottom: 30px;
+
+
+
+width: 100%;
+
+
+
+/* max-width: 360px; */
+
+
+
+/* padding: 10px 16px 18px; */
+
+
+
+box-sizing: border-box;
+
+
+
+}
+
+
+
+
+
+
+
+.buttons::before {
+
+
+
+content: " ";
+
+
+
+position: absolute;
+
+
+
+top: -20px;
+
+
+
+width: 100%;
+
+
+
+height: 1px;
+
+
+
+background: rgba(0, 0, 0, 0.10);
+
+
+
+}
+
+
+
+
+
+
+
+.buttons .button {
+
+
+
+display: flex;
+
+
+
+min-width: 328px;
+
+
+
+min-height: 48px;
+
+
+
+max-height: 58px;
+
+
+
+padding: 12px 16px;
+
+
+
+align-items: center;
+
+
+
+justify-content: center;
+
+
+
+gap: 8px;
+
+
+
+border-radius: 999px;
+
+
+
+border: 0;
+
+
+
+background: hashtag#175EFB;
+
+
+
+color: hashtag#ffffff;
+
+
+
+font-size: 16px;
+
+
+
+font-weight: 600;
+
+
+
+text-decoration: none;
+
+
+
+box-sizing: border-box;
+
+
+
+margin: 0 auto;
+
+
+
+line-height: 28px;
+
+
+
+max-width: 360px;
+
+
+
+font-family: 'Flexo', sans-serif;
+
+
+
+}
+
+
+
+
+
+
+
+.debug {
+
+
+
+margin-top: 6px;
+
+
+
+color: hashtag#0b8f00;
+
+
+
+font-size: 13px;
+
+
+
+font-weight: 600;
+
+
+
+text-align: center;
+
+
+
+min-height: 18px;
+
+
+
+}
+
+
+
+
+
+
+
+@media (max-width: 420px) {
+
+
+
+.image {
+
+
+
+/* max-width: 360px;
+
+
+
+margin-top: 42px; */
+
+
+
+}
+
+
+
+
+
+
+
+.slides {
+
+
+
+max-width: 280px;
+
+
+
+min-height: 220px;
+
+
+
+}
+
+
+
+
+
+
+
+.image h3 {
+
+
+
+/* font-size: 36px;
+
+
+
+line-height: 40px; */
+
+
+
+}
+
+
+
+
+
+
+
+.text h2 {
+
+
+
+/* font-size: 50px;
+
+
+
+line-height: 54px; */
+
+
+
+}
+
+
+
+
+
+
+
+.text p {
+
+
+
+/* font-size: 18px;
+
+
+
+line-height: 26px; */
+
+
+
+}
+
+
+
+
+
+
+
+.buttons .button {
+
+
+
+/* font-size: 20px;
+
+
+
+min-width: 328px;
+
+
+
+min-height: 48px;
+
+
+
+max-height: 48px;
+
+
+
+padding: 12px 16px; */
+
+
+
+}
+
+
+
+}
+
+
+
+<​/style>
+
+
+
+</head>
+
+
+
+
+
+
+
+<body>
+
+
+
+<div class="body fullscreen" data-carousel-root="true">
+
+
+
+<!-- <div class="closeBtn" data-uuid="15415a27-be73-4a73-be40-5bde92e4a5b2" data-btn-style="plain">
+
+
+
+<a aria-label="Close" class="btnClose" href="adbinapp://dismiss?interaction=cancel">
+
+
+
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+
+
+<path d="M17.1466 17.1464C17.3419 16.9512 17.6584 16.9512 17.8536 17.1464L30.8536 30.1464L30.9181 30.2246C31.0463 30.4186 31.0245 30.6826 30.8536 30.8535C30.6828 31.0243 30.4188 31.0461 30.2247 30.9179L30.1466 30.8535L17.1466 17.8535C16.9514 17.6582 16.9514 17.3417 17.1466 17.1464Z" fill="hashtag#FFFFFF"/>
+
+
+
+<path d="M30.8536 17.1464C30.6583 16.9512 30.3418 16.9512 30.1466 17.1464L17.1466 30.1464L17.0821 30.2246C16.954 30.4186 16.9757 30.6826 17.1466 30.8535C17.3174 31.0243 17.5814 31.0461 17.7755 30.9179L17.8536 30.8535L30.8536 17.8535C31.0489 17.6582 31.0489 17.3417 30.8536 17.1464Z" fill="hashtag#FFFFFF"/>
+
+
+
+</svg>
+
+
+
+</a>
+
+
+
+</div> -->
+
+
+
+
+
+
+
+<div class="image" data-uuid="204ef90d-c1b3-4b58-bf42-d2c8df075738">
+
+
+
+<h3>Biometria facial</h3>
+
+
+
+<div class="slides">
+
+
+
+<div data-slide-index="0">
+
+
+
+<img src="https://www.viabcp.com/wcm/connect/a1d63b6f-09a0-471e-b35d-c2d60fc20d7d/_bmo3_slide3.png?MOD=AJPERES&attachment=false&id=1795476167539" alt="Slide 3 biometria facial" alt="Slide 1 biometria facial">
+
+
+
+</div>
+
+
+
+<div data-slide-index="1" hidden>
+
+
+
+<img src="https://www.viabcp.com/wcm/connect/a6040bc1-686b-470a-b922-9d1a948b7817/_bmo3_slide2v2.png?MOD=AJPERES&attachment=false&id=1795495929491" alt="Slide 2 biometria facial">
+
+
+
+</div>
+
+
+
+<div data-slide-index="2" hidden>
+
+
+
+<img src="https://www.viabcp.com/wcm/connect/a1d63b6f-09a0-471e-b35d-c2d60fc20d7d/_bmo3_slide3.png?MOD=AJPERES&attachment=false&id=1795476167539" alt="Slide 3 biometria facial">
+
+
+
+</div>
+
+
+
+</div>
+
+
+
+</div>
+
+
+
+
+
+
+
+<div class="text" data-uuid="1874fce1-02c3-4d66-a619-1c10f37ca47b">
+
+
+
+<h2>Valida tus operaciones en segundos</h2>
+
+
+
+<p>En tu nueva Banca Movil confirmas tus operaciones con tu rostro o huella.</p>
+
+
+
+
+
+
+
+<div class="dots">
+
+
+
+<button type="button" data-dot-index="0" aria-current="true" aria-label="Ir al slide 1"></button>
+
+
+
+<button type="button" data-dot-index="1" aria-current="false" aria-label="Ir al slide 2"></button>
+
+
+
+<button type="button" data-dot-index="2" aria-current="false" aria-label="Ir al slide 3"></button>
+
+
+
+</div>
+
+
+
+
+
+
+
+<!-- <div class="debug" id="debug-state">slide=1 | cdp=na</div> -->
+
+
+
+</div>
+
+
+
+
+
+
+
+<div class="buttons" data-uuid="d5bbec1d-937e-4e5f-83fe-483e2791b671">
+
+
+
+<a
+
+
+
+class="button"
+
+
+
+data-uuid="f06974c8-9ced-4a84-a261-12b7d4eace26"
+
+
+
+href="adbinapp://dismiss?interaction=viewCardDetails&link=https://www.viabcp.com/solicitar-tarjeta"
+
+
+
+>
+
+
+
+Explorar mi nueva app
+
+
+
+</a>
+
+
+
+</div>
+
+
+
+</div>
+
+
+
+</body>
+
+
+
+
+
+
+
+</html>
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   12:16
+https://experience.adobe.com/?repoId=author-p187030-e1959235.adobeaemcloud.com#/@bcp/assets/contenthub
+
+Adobe Experience Cloud
+experience.adobe.com
+Adobe Experience Cloud
+https://experience.adobe.com/?repoId=author-p187030-e1959235.adobeaemcloud.com#/@bcp/assets/browse
+
+Adobe Experience Cloud
+experience.adobe.com
+Adobe Experience Cloud
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   12:18
+<!doctype html>
+<html><head>
+<​script id="webviewDetectScript" type="text/javascript">
+(function() {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add('webview');
+ }
+})();
+<​/script>
+ 
+ <​meta charset="UTF-8">
+<​meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+ 
+ <​meta type="templateProperties" name="modal" label="adobe-label:modal" icon="adobe-icon:modal">
+<​meta type="templateZone" name="default" label="Default" classname="body" definition="[&quot;CloseBtn&quot;,&quot;Image&quot;,&quot;Text&quot;,&quot;Buttons&quot;]">
+ 
+ <​meta type="templateDefaultAnimations" displayanimation="top" dismissanimation="top">
+ 
+ <​meta type="templateDefaultSize" width="80" height="60">
+ 
+ <​meta type="templateDefaultPosition" verticalalign="center" verticalinset="0" horizontalalign="center" horizontalinset="0">
+ 
+ <​meta type="templateDefaultGesture">
+<​meta type="templateDefaultUiTakeover" enable="true">
+ 
+ <​style>
+ html,
+ body {
+ margin: 0;
+ padding: 0;
+ width: 100%;
+ height: 100%;
+ text-align: center;
+ font-family: adobe-clean, "Source Sans Pro",
+ -apple-system, BlinkMacSystemFont,
+ "Segoe UI", Roboto, sans-serif;
+ }
+ 
+ html.webview body {
+ padding-top: env(safe-area-inset-top, 0px);
+ padding-bottom: env(safe-area-inset-bottom, 0px);
+ padding-left: env(safe-area-inset-left, 0px);
+ padding-right: env(safe-area-inset-right, 0px);
+ box-sizing: border-box;
+ }
+ 
+ .body {
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ 
+ width: 100vw;
+ min-height: 100%;
+ 
+ background: hashtag#fff;
+ color: #333;
+ border-radius: 0.3rem;
+ background-size: cover;
+ box-sizing: border-box;
+ }
+ 
+ html.webview .body {
+ width: 100%;
+ border-radius: 1rem;
+ }
+ 
+ .content {
+ display: flex;
+ flex-direction: column;
+ justify-content: center;
+ 
+ width: 100%;
+ height: 100%;
+ position: relative;
+ }
+ 
+ .image {
+ flex-grow: 4;
+ display: flex;
+ justify-content: center;
+ align-items: center;
+ width: 90%;
+ }
+ 
+ .image img {
+ max-width: 100%;
+ max-height: 100%;
+ }
+ 
+ .text {
+ width: 100%;
+ padding: 0 0.8rem;
+ box-sizing: border-box;
+ 
+ color: #333;
+ text-align: center;
+ 
+ line-height: 1.25rem;
+ font-size: 0.875rem;
+ }
+ 
+ .title {
+ font-size: 1.025rem;
+ line-height: 1.3125rem;
+ }
+ 
+ .buttons {
+ width: 100%;
+ padding: 0.8rem;
+ box-sizing: border-box;
+ 
+ display: flex;
+ flex-direction: column;
+ gap: 0.3125rem;
+ }
+ 
+ .button {
+ padding: 0.5rem;
+ border-radius: 0.25rem;
+ 
+ background-color: hashtag#1473e6;
+ color: hashtag#fff;
+ 
+ text-decoration: none;
+ cursor: pointer;
+ }
+ 
+ .closeBtn {
+ align-self: flex-end;
+ width: 1.8rem;
+ height: 1.8rem;
+ margin-top: 1rem;
+ margin-right: 0.3rem;
+ color: #000;
+ }
+ 
+ .btnClose {
+ color: #000;
+ text-decoration: none;
+ }
+<​/style>
+<​style id="editor-styles">
+ .progressBar-title {
+ animation: delayedShow 0s 0.3s forwards;
+ opacity: 0;
+ }
+
+ .progressBar {
+ background-color: rgb(225, 225, 225);
+ color: rgb(75, 75, 75);
+ height: 6px;
+ overflow: hidden;
+ width: 192px;
+ border-radius: 3px;
+ z-index: 1;
+ margin: 5px;
+ animation: delayedShow 0s 0.3s forwards;
+ opacity: 0;
+ }
+
+ .progressBar-fill {
+ height: 6px;
+ position: relative;
+ width: 136px;
+ background-color: hashtag#1473e6;
+
+ will-change: transform;
+ transition: width 1s;
+ transition-timing-function: ease;
+ animation: indeterminate-loop-ltr 1s infinite;
+ animation-timing-function: ease;
+ }
+
+ @keyframes delayedShow {
+ to {
+ opacity: 1;
+ }
+ }
+
+ @keyframes indeterminate-loop-ltr {
+ from {
+ transform: translate(-136px);
+ }
+ to {
+ transform: translate(192px);
+ }
+ }
+
+ hashtag#loadingErrorMsg {
+ color: hashtag#ff0000;
+ font-weight: bold;
+ }
+<​/style></head>
+ 
+<body>
+ 
+ <div class="body"><div class="closeBtn" data-uuid="62a7f718-adc7-4b3d-b39f-d7ca1e8c16b8" data-btn-style="circle"><a aria-label="Close" class="btnClose" href="adbinapp://dismiss?interaction=cancel"><svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 18 18" width="18" class="close">
+ <rect id="Canvas" fill="hashtag#ffffff" opacity="0" width="18" height="18"></rect>
+ <path fill="currentColor" d="M14.657,3.343a8,8,0,1,0-.00021,11.31371l.00021-.00021A8,8,0,0,0,14.657,3.343Zm-1.3435,9.265-.707.7055a.6.6,0,0,1-.84853.00147l-.00147-.00147L9,10.5555l-2.758,2.758a.6.6,0,0,1-.84853.00147L5.392,13.3135l-.7045-.7075a.6.6,0,0,1-.00147-.84853L4.6875,11.756,7.4445,9,4.6875,6.242A.6.6,0,0,1,4.686,5.39347L4.6875,5.392l.707-.707A.6.6,0,0,1,6.243,4.68353L6.2445,4.685,9,7.444l2.758-2.7575a.6.6,0,0,1,.84853-.00147l.00147.00147.707.707a.6.6,0,0,1,.00147.84853L13.315,6.2435,10.5555,9l2.758,2.758a.6.6,0,0,1,.00147.84853Z"></path>
+</svg></a></div><div class="image" data-uuid="c48c2dde-6b2e-4082-8056-db79558d3b8b"><img src="https://delivery-p187030-e1959235.adobeaemcloud.com/adobe/assets/urn:aaid:aem:84b9ce32-fff3-43b2-889a-5b951165a738/as/1778536461_pasos%202.avif?width=1024&amp;amp;quality=65&amp;amp;assetName=1778536461_pasos%202.gif" alt=""></div><div class="text" data-uuid="379ada35-3a4e-4b37-a9e6-9a10597b01fc"><h3> Entraste a Soporte cumpliste con el EVENTO WEB </h3><div class="body-text">{{profile.person.name.firstName}} hola, BIENVENIDO AL LAB WEB DE CRM 
+ Inveb enviado desde AJO con un Journey de Desarrollo
+</div></div><div class="buttons" data-uuid="9296ca75-ac09-40b5-9d3f-f1ee5c71d371"><a class="button" data-uuid="25f29dcc-64f8-40d9-b4a3-ce977d052685" href='adbinapp://dismiss?interaction=clicked&link=https://www.viabcp.com/solicitar-tarjeta'>Tracking a la tabla Inbound en CDP</a></div></div>
+ 
+
+</body></html>
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   12:22
+<!doctype html>
+<html lang="es"><head><​script id="webviewDetectScript" type="text/javascript">
+(function() {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add('webview');
+ }
+})();
+<​/script>
+ <​meta charset="utf-8">
+ <​meta name="viewport" content="width=device-width, initial-scale=1">
+ <!--
+ IN-WEB NAVIDAD BCP (in-app web de AJO) - squad cards-factu, experience "navidad"
+
+ Misma mecanica que el in-web Cyber BCP:
+ - El HTML vive dentro de un iframe que crea el SDK: NO se usa position:fixed dentro del mensaje.
+ La posicion la define el bloque parent-styles (se copia a la pagina).
+ - Flexo / Flexo-Demi: el script copia las @font-face de la pagina al iframe (si no puede, Arial).
+ - Mobile compacto (clase is-mobile, pagina de 600px o menos) y sin la linea de ganadores en
+ pantallas bajas (clase is-short, menos de 750px de alto). En mobile la cabecera va en una sola
+ frase: "Hola, Nombre! Gana S/50,000 esta Navidad!".
+ - Textos largos y cortos (cd__l / cd__s): el texto oficial completo se ve en desktop, tablet y
+ celulares de 840px de alto o mas; en celulares mas bajos o angostos (370px o menos) se usa la
+ version corta (clase is-shortcopy).
+ - Frecuencia: hasta 3 impresiones por dia; si hace clic en el CTA no vuelve a salir ese dia.
+ Todo se reinicia al dia siguiente. El modal ESCRIBE el contador; el script de Target lo LEE.
+
+ ANTES DE PUBLICAR: completa los valores entre corchetes dobles del CONFIG (codigo del experimento
+ y URL del CTA). Si queda alguno, el modal se cierra solo y no registra nada (proteccion).
+
+ TAGUEO DEL EXPERIMENTO (formato DGA): este HTML envia los clics del piloto (trackPromotionClick).
+ El View del piloto lo envia el script de Target (experiencia B) y el del control, la experiencia A.
+
+ No dejes llaves dobles ni porcentaje-llave dentro de comentarios: AJO tambien los procesa.
+ -->
+
+ <​script>
+ (function () {
+ "use strict";
+
+ // ============================================================
+ // CONFIG
+ // ============================================================
+ var CONFIG = {
+ storageKey: "Cards-modal-inweb-navidad", // IGUAL al storageKey del script de Target
+ maxImpressionsPerDay: 3,
+
+ // Tagueo del experimento (formato DGA). CONFIRMAR codigo y textos con DGA.
+ tracking: {
+ promoName: "Beneficios TC - ViaBCP - F0013 - P",
+ ctaPosition: "Inscribete Aqui",
+ closePosition: "Cerrar Modal",
+
+ // Impresion real del modal (trackAction). Pon enabled:false si DGA no la quiere.
+ impression: {
+ enabled: true,
+ group: "ViaBCP-beneficios-tc",
+ category: "Modal in-web Navidad BCP",
+ label: "P-001"
+ }
+ },
+
+ // URL del CTA codificada con encodeURIComponent, con el pcid de la campana. Ejemplo de pcid:
+ // viabcp:beneficios:<landing>:navidad:masivo:inweb
+ ctaUrl: "https%3A%2F%2Fwww.viabcp.com%2Fgana-comprando%3Fpcid%3Dinweb%3Abeneficios-tarjetas%3Anavidad%3Amasivo%3Atarjetas",
+
+ containerId: "alloy-messaging-container"
+ };
+
+ // Arranca en cuanto el HTML esta listo (no espera a que baje la ilustracion): asi el contenedor
+ // del SDK pasa rapido de su estilo por defecto (fondo negro, 100vh) al del modal.
+ function init() {
+ var parentWin = window.parent;
+ var parentDoc = parentWin.document;
+ var container = parentDoc.getElementById(CONFIG.containerId);
+ var wrap = document.getElementById("cd-wrap");
+ var btnCta = document.querySelector(".cd__cta");
+ var btnClose = document.querySelector(".cd__x");
+ var observer = null;
+
+ function setContainerHeight(px) {
+ if (!container) return;
+ container.style.setProperty("height", px + "px", "important");
+ container.style.setProperty("max-height", px + "px", "important");
+ }
+
+function dataLayer() {
+
+parentWin.digitalData = parentWin.digitalData || [];
+
+return parentWin.digitalData;
+
+}
+
+
+
+// Clic del experimento (formato DGA)
+
+function trackClick(position) {
+
+try {
+
+dataLayer().push({
+
+promotion: {
+
+name: CONFIG.tracking.promoName,
+
+creative: "Button",
+
+position: position
+
+},
+
+event: "trackPromotionClick"
+
+});
+
+} catch (e) { }
+
+}
+
+
+
+// Impresion real del modal (opcional)
+
+function trackImpression() {
+
+var imp = CONFIG.tracking.impression;
+
+if (!imp || !imp.enabled) return;
+
+try {
+
+dataLayer().push({
+
+action: {
+
+group: imp.group,
+
+category: imp.category,
+
+name: "Impression",
+
+label: imp.label
+
+},
+
+event: "trackAction"
+
+});
+
+} catch (e) { }
+
+}
+
+
+
+// El SDK escucha clics en enlaces adbinapp://. Se crea uno temporal, se hace clic y se elimina.
+
+function fireSdkLink(href) {
+
+var a = document.createElement("a");
+
+a.href = href;
+
+a.style.display = "none";
+
+document.body.appendChild(a);
+
+a.click();
+
+a.remove();
+
+}
+
+
+
+function today() {
+
+var d = new Date();
+
+return d.getFullYear() + "-" +
+
+String(d.getMonth() + 1).padStart(2, "0") + "-" +
+
+String(d.getDate()).padStart(2, "0");
+
+}
+
+
+
+function readStore() {
+
+try {
+
+return JSON.parse(parentWin.localStorage.getItem(CONFIG.storageKey)) || {};
+
+} catch (e) {
+
+return {};
+
+}
+
+}
+
+
+
+function writeStore(data) {
+
+try {
+
+parentWin.localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+
+} catch (e) { }
+
+}
+
+
+
+// Solo registra. La decision de mostrar o no el mensaje se toma antes (AJO y script de Target).
+
+function registerImpression() {
+
+var data = readStore();
+
+var day = today();
+
+
+
+if (data.impressionDate !== day) {
+
+data.impressionDate = day;
+
+data.impressionsToday = 1;
+
+} else {
+
+data.impressionsToday = (data.impressionsToday || 0) + 1;
+
+}
+
+
+
+data.lastImpressionTimestamp = Date.now();
+
+
+
+if (data.impressionsToday >= CONFIG.maxImpressionsPerDay) {
+
+data.cooldownStart = Date.now();
+
+}
+
+
+
+writeStore(data);
+
+}
+
+
+
+// El contenedor esta fuera del iframe: sus estilos viven en la pagina host.
+
+function injectParentStyles() {
+
+var src = document.getElementById("parent-styles");
+
+if (!src) return;
+
+var old = parentDoc.getElementById("parent-styles");
+
+if (old) old.remove();
+
+parentDoc.head.appendChild(src.cloneNode(true));
+
+}
+
+
+
+// Copia las @font-face de Flexo de la pagina al iframe (el iframe no hereda fuentes).
+
+function copyParentFonts() {
+
+var css = "";
+
+var sheets = parentDoc.styleSheets;
+
+for (var i = 0; i < sheets.length; i++) {
+
+var rules;
+
+try {
+
+rules = sheets[i].cssRules;
+
+} catch (e) {
+
+continue; // hoja de otro dominio: no se puede leer
+
+}
+
+if (!rules) continue;
+
+var base = sheets[i].href || parentDoc.baseURI;
+
+for (var j = 0; j < rules.length; j++) {
+
+var r = rules[j];
+
+if (r.type !== 5) continue; // 5 = CSSFontFaceRule
+
+if (!/flexo/i.test(r.style.getPropertyValue("font-family"))) continue;
+
+css += r.cssText.replace(/url\((['"]?)([^'")]+)\1\)/g, function (m, q, u) {
+
+try {
+
+return 'url("' + new URL(u, base).href + '")';
+
+} catch (e) {
+
+return m;
+
+}
+
+}) + "\n";
+
+}
+
+}
+
+if (!css) return;
+
+var st = document.createElement("style");
+
+st.id = "cd-fonts";
+
+st.textContent = css;
+
+document.head.appendChild(st);
+
+}
+
+
+
+// El contenedor mide lo que mide el contenido (incluye el aire para la ilustracion y la sombra).
+
+// Mobile compacto segun el ancho de la PAGINA (mismo corte que parent-styles: 600px),
+
+// y sin comercios si ademas la pagina mide menos de 750px de alto.
+
+function applyViewportClass() {
+
+var mobile = parentWin.innerWidth <= 600;
+
+var root = document.documentElement;
+
+root.classList.toggle("is-mobile", mobile);
+
+root.classList.toggle("is-short", mobile && parentWin.innerHeight < 750);
+
+root.classList.toggle("is-shortcopy", mobile && (parentWin.innerHeight < 840 || parentWin.innerWidth <= 370));
+
+}
+
+
+
+// Mide con redondeo hacia arriba (evita medio pixel de mas que dispara scroll) y solo escribe
+
+// si el alto cambio, para no entrar en un ciclo de medir-ajustar-medir.
+
+var lastHeight = -1;
+
+var pending = false;
+
+
+
+function syncLayout() {
+
+applyViewportClass();
+
+var h = Math.ceil(wrap.getBoundingClientRect().height);
+
+if (h === lastHeight) return;
+
+lastHeight = h;
+
+setContainerHeight(h);
+
+}
+
+// El ResizeObserver agrupa los cambios en un solo ajuste por cuadro
+
+
+
+function scheduleSync() {
+
+
+
+if (pending) return;
+
+
+
+pending = true;
+
+
+
+window.requestAnimationFrame(function () {
+
+
+
+pending = false;
+
+
+
+syncLayout();
+
+
+
+});
+
+
+
+}
+
+
+
+
+
+
+
+function cleanup() {
+
+
+
+if (observer) observer.disconnect();
+
+
+
+parentWin.removeEventListener("resize", syncLayout);
+
+
+
+}
+
+
+
+
+
+
+
+// ----- Arranque -----
+
+
+
+// Proteccion: si quedo algun valor sin completar, no se muestra ni se registra nada.
+
+
+
+if (JSON.stringify(CONFIG).indexOf("[[") !== -1) {
+
+
+
+console.error("[INWEB-NAVIDAD] faltan valores por completar en CONFIG (corchetes dobles)");
+
+
+
+setContainerHeight(0); // queda invisible de inmediato
+
+
+
+injectParentStyles(); // quita el fondo atenuado por defecto del SDK
+
+
+
+// El SDK escucha los enlaces adbinapp:// recien cuando el iframe termina de cargar
+
+
+
+window.addEventListener("load", function () {
+
+
+
+setTimeout(function () {
+
+
+
+fireSdkLink("adbinapp://dismiss?interaction=cancel");
+
+
+
+}, 100);
+
+
+
+});
+
+
+
+return;
+
+
+
+}
+
+
+
+
+
+
+
+setContainerHeight(0);
+
+
+
+injectParentStyles();
+
+
+
+try {
+
+
+
+copyParentFonts();
+
+
+
+} catch (e) { }
+
+
+
+registerImpression();
+
+
+
+trackImpression();
+
+
+
+
+
+
+
+syncLayout();
+
+
+
+parentWin.addEventListener("resize", syncLayout);
+
+
+
+if (window.ResizeObserver) {
+
+
+
+observer = new ResizeObserver(scheduleSync);
+
+
+
+observer.observe(wrap);
+
+
+
+}
+
+
+
+if (document.fonts && document.fonts.ready) {
+
+
+
+document.fonts.ready.then(syncLayout);
+
+
+
+}
+
+
+
+
+
+
+
+btnClose.addEventListener("click", function () {
+
+
+
+trackClick(CONFIG.tracking.closePosition);
+
+
+
+cleanup();
+
+
+
+fireSdkLink("adbinapp://dismiss?interaction=cancel");
+
+
+
+});
+
+
+
+
+
+
+
+btnCta.addEventListener("click", function () {
+
+
+
+var data = readStore();
+
+
+
+data.lastClickDate = today();
+
+
+
+data.lastClickTimestamp = Date.now();
+
+
+
+writeStore(data);
+
+
+
+
+
+
+
+trackClick(CONFIG.tracking.ctaPosition);
+
+
+
+cleanup();
+
+
+
+fireSdkLink("adbinapp://dismiss?interaction=clicked&link=" + CONFIG.ctaUrl);
+
+
+
+});
+
+
+
+}
+
+
+
+
+
+
+
+if (document.readyState === "loading") {
+
+
+
+document.addEventListener("DOMContentLoaded", init);
+
+
+
+} else {
+
+
+
+init();
+
+
+
+}
+
+
+
+})();
+
+
+
+<​/script>
+
+
+
+
+
+
+
+<​style>
+
+
+
+/* overflow:hidden evita que aparezca una barra de scroll DENTRO del iframe (Windows la dibuja de
+
+
+
+~17px): esa barra angostaba el contenido, el texto cambiaba de lineas, el alto cambiaba y el
+
+
+
+modal quedaba parpadeando entre dos tamanos. */
+
+
+
+html, body {
+
+
+
+margin: 0;
+
+
+
+padding: 0;
+
+
+
+background: transparent;
+
+
+
+overflow: hidden;
+
+
+
+}
+
+
+
+
+
+
+
+* {
+
+
+
+box-sizing: border-box;
+
+
+
+}
+
+
+
+
+
+
+
+/* Aire alrededor de la tarjeta: arriba para la ilustracion que sobresale, abajo y lados para la sombra */
+
+
+
+.cd-wrap {
+
+
+
+padding: 30px 12px 18px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd {
+
+
+
+--navy: hashtag#002A8D;
+
+
+
+--text: hashtag#4D5B70;
+
+
+
+--legal: hashtag#868F9E;
+
+
+
+--blue: hashtag#0A47F0;
+
+
+
+--primary: hashtag#0030B3;
+
+
+
+--orange: hashtag#FF7800;
+
+
+
+--f: 'Flexo', Arial, sans-serif;
+
+
+
+--fd: 'Flexo-Demi', 'Flexo', Arial, sans-serif;
+
+
+
+position: relative;
+
+
+
+width: 100%;
+
+
+
+background: hashtag#fff;
+
+
+
+color: var(--text);
+
+
+
+border-radius: 16px;
+
+
+
+font-family: var(--f);
+
+
+
+font-weight: 400;
+
+
+
+box-shadow: 0 6px 20px rgba(0, 42, 141, .25);
+
+
+
+}
+
+
+
+
+
+
+
+.cd *,
+
+
+
+.cd {
+
+
+
+margin: 0;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__x {
+
+
+
+position: absolute;
+
+
+
+top: 8px;
+
+
+
+right: 8px;
+
+
+
+z-index: 2;
+
+
+
+width: 30px;
+
+
+
+height: 30px;
+
+
+
+padding: 0;
+
+
+
+border: none;
+
+
+
+border-radius: 50%;
+
+
+
+background: hashtag#fff;
+
+
+
+display: flex;
+
+
+
+align-items: center;
+
+
+
+justify-content: center;
+
+
+
+cursor: pointer;
+
+
+
+box-shadow: 0 1px 6px rgba(0, 0, 0, .2);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__x svg {
+
+
+
+width: 14px;
+
+
+
+height: 14px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__head {
+
+
+
+position: relative;
+
+
+
+height: 84px;
+
+
+
+border-radius: 16px 16px 0 0;
+
+
+
+padding: 14px 18px;
+
+
+
+color: hashtag#fff;
+
+
+
+background: linear-gradient(90deg, hashtag#2963EC 0%, hashtag#3D84F0 50%, hashtag#6BC8F0 100%);
+
+
+
+}
+
+
+
+
+
+
+
+/* La cabecera crece (height:auto) si el titulo necesita una linea mas, en lugar de cortarlo.
+
+
+
+No recorta (overflow visible) para que la ilustracion pueda sobresalir por arriba. */
+
+
+
+.cd__head {
+
+
+
+height: auto;
+
+
+
+min-height: 84px;
+
+
+
+}
+
+
+
+
+
+
+
+/* Guirnalda de luces y copos: se recorta en su propia capa, con las esquinas de la cabecera */
+
+
+
+.cd__decowrap {
+
+
+
+position: absolute;
+
+
+
+inset: 0;
+
+
+
+overflow: hidden;
+
+
+
+border-radius: 16px 16px 0 0;
+
+
+
+pointer-events: none;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__deco {
+
+
+
+position: absolute;
+
+
+
+left: 0;
+
+
+
+top: 0;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__hi,
+
+
+
+.cd__ev {
+
+
+
+position: relative;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__hi {
+
+
+
+font-family: var(--f);
+
+
+
+font-size: 14px;
+
+
+
+line-height: 1.3;
+
+
+
+}
+
+
+
+
+
+
+
+/* Titulo en dos lineas: el ancho maximo lo mantiene a la izquierda de la ilustracion */
+
+
+
+.cd__ev {
+
+
+
+max-width: 165px;
+
+
+
+margin-top: 3px;
+
+
+
+font-family: var(--f);
+
+
+
+font-weight: 400;
+
+
+
+font-size: 20px;
+
+
+
+line-height: 1.15;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__ev b,
+
+
+
+.cd__title b {
+
+
+
+font-family: var(--fd);
+
+
+
+font-weight: 400;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__title b {
+
+
+
+color: var(--blue);
+
+
+
+}
+
+
+
+
+
+
+
+/* Ilustracion apoyada en la base de la cabecera: el borde inferior siempre coincide con el
+
+
+
+final del banner azul, sin importar cuantas lineas tenga el titulo; sobresale hacia arriba. */
+
+
+
+.cd__img {
+
+
+
+position: absolute;
+
+
+
+right: 44px;
+
+
+
+bottom: 0;
+
+
+
+z-index: 1;
+
+
+
+width: 144px;
+
+
+
+height: 108px;
+
+
+
+pointer-events: none;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__body {
+
+
+
+padding: 14px 18px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__title {
+
+
+
+font-family: var(--f);
+
+
+
+font-weight: 400;
+
+
+
+font-size: 20px;
+
+
+
+line-height: 1.25;
+
+
+
+color: var(--navy);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__row {
+
+
+
+display: flex;
+
+
+
+align-items: center;
+
+
+
+gap: 8px;
+
+
+
+margin-top: 10px;
+
+
+
+}
+
+
+
+
+
+
+
+/* La etiqueta puede ocupar dos lineas con el texto largo */
+
+
+
+.cd__pill {
+
+
+
+display: inline-block;
+
+
+
+white-space: normal;
+
+
+
+background: var(--primary);
+
+
+
+color: hashtag#fff;
+
+
+
+font-family: var(--fd);
+
+
+
+font-size: 12px;
+
+
+
+line-height: 20px;
+
+
+
+padding: 4px 8px;
+
+
+
+border-radius: 2px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__brands {
+
+
+
+margin-top: 10px;
+
+
+
+font-size: 14px;
+
+
+
+line-height: 1.4;
+
+
+
+color: var(--text);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__meta {
+
+
+
+display: flex;
+
+
+
+gap: 8px;
+
+
+
+align-items: flex-start;
+
+
+
+margin-top: 10px;
+
+
+
+font-size: 14px;
+
+
+
+line-height: 20px;
+
+
+
+color: var(--navy);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__meta svg {
+
+
+
+flex: none;
+
+
+
+width: 16px;
+
+
+
+height: 16px;
+
+
+
+margin-top: 2px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__meta b {
+
+
+
+font-family: var(--fd);
+
+
+
+font-weight: 400;
+
+
+
+color: var(--navy);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__when {
+
+
+
+display: block;
+
+
+
+font-family: var(--f);
+
+
+
+color: var(--text);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__cta {
+
+
+
+display: flex;
+
+
+
+justify-content: center;
+
+
+
+align-items: center;
+
+
+
+gap: 8px;
+
+
+
+width: 100%;
+
+
+
+margin-top: 12px;
+
+
+
+height: 44px;
+
+
+
+padding: 0;
+
+
+
+border: none;
+
+
+
+border-radius: 22px;
+
+
+
+background: var(--orange);
+
+
+
+color: hashtag#fff;
+
+
+
+font-family: var(--fd);
+
+
+
+font-weight: 400;
+
+
+
+font-size: 16px;
+
+
+
+cursor: pointer;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__cta svg {
+
+
+
+flex: none;
+
+
+
+width: 20px;
+
+
+
+height: 20px;
+
+
+
+}
+
+.cd__cta:focus-visible,
+
+
+
+
+
+
+
+.cd__x:focus-visible {
+
+
+
+
+
+
+
+outline: 2px solid var(--navy);
+
+
+
+
+
+
+
+outline-offset: 2px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__legal {
+
+
+
+
+
+
+
+margin-top: 8px;
+
+
+
+
+
+
+
+text-align: center;
+
+
+
+
+
+
+
+font-size: 12px;
+
+
+
+
+
+
+
+line-height: 16px;
+
+
+
+
+
+
+
+color: var(--legal);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Texto oficial (cd__l) o version corta (cd__s) */
+
+
+
+
+
+
+
+.cd__s {
+
+
+
+
+
+
+
+display: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* MOBILE COMPACTO (diseno: max. 40% de la pantalla).
+
+
+
+
+
+
+
+Dentro del iframe no sirve @media (max-width:600px): en desktop el iframe mide 384px y tambien
+
+
+
+
+
+
+
+entraria. Por eso el script pone la clase is-mobile cuando la PAGINA mide 600px o menos. */
+
+
+
+
+
+
+
+/* Cabecera en una sola frase ("Nombre! Gana S/ 50,000 esta Navidad"); el padding derecho
+
+
+
+
+
+
+
+deja libre el espacio de la ilustracion */
+
+
+
+
+
+
+
+.is-mobile .cd__head {
+
+
+
+
+
+
+
+height: auto;
+
+
+
+
+
+
+
+min-height: 0;
+
+
+
+
+
+
+
+padding: 8px 140px 8px 16px;
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__hi,
+
+
+
+
+
+
+
+.is-mobile .cd__ev {
+
+
+
+
+
+
+
+display: inline;
+
+
+
+
+
+
+
+margin: 0;
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__hi {
+
+
+
+
+
+
+
+margin-right: 5px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__ev {
+
+
+
+
+
+
+
+max-width: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__img {
+
+
+
+
+
+
+
+width: 96px;
+
+
+
+
+
+
+
+height: 72px;
+
+
+
+
+
+
+
+right: 40px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* En mobile la ilustracion sobresale menos: basta menos aire arriba */
+
+
+
+
+
+
+
+.is-mobile .cd-wrap {
+
+
+
+
+
+
+
+padding-top: 24px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__body {
+
+
+
+
+
+
+
+padding: 10px 16px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__title {
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__brands {
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Pantallas bajas (menos de 750px de alto): se oculta la linea de ganadores para no pasar el 40%.
+
+
+
+
+
+
+
+Tampoco sirve @media (max-height) aqui: el alto del iframe es el del propio modal. */
+
+
+
+
+
+
+
+.is-short .cd__brands {
+
+
+
+
+
+
+
+display: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__row,
+
+
+
+
+
+
+
+.is-mobile .cd__meta {
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__cta {
+
+
+
+
+
+
+
+height: 40px;
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__legal {
+
+
+
+
+
+
+
+margin-top: 4px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Version corta de los textos: celulares de menos de 840px de alto o de 370px o menos de ancho */
+
+
+
+
+
+
+
+.is-shortcopy .cd__l {
+
+
+
+
+
+
+
+display: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-shortcopy .cd__s {
+
+
+
+
+
+
+
+display: inline;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-shortcopy .cd__pill {
+
+
+
+
+
+
+
+white-space: nowrap;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* 320px: la etiqueta corta tampoco entra en una linea */
+
+
+
+
+
+
+
+@media (max-width: 340px) {
+
+
+
+
+
+
+
+.is-mobile .cd__pill,
+
+
+
+
+
+
+
+.is-shortcopy .cd__pill {
+
+
+
+
+
+
+
+white-space: normal;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- Este bloque se copia al head de la pagina host: ahi vive el contenedor del SDK (fuera del iframe) -->
+
+
+
+
+
+
+
+<​style id="parent-styles">
+
+
+
+
+
+
+
+/* Sin fondo atenuado: el mockup recomienda mobile anclado abajo y tablet/desktop en la esquina */
+
+
+
+
+
+
+
+hashtag#alloy-overlay-container {
+
+
+
+
+
+
+
+display: none !important;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Mobile: anclado abajo, centrado. La tarjeta queda a 12px del borde (el contenedor trae 18px de aire) */
+
+
+
+
+
+
+
+hashtag#alloy-messaging-container {
+
+
+
+
+
+
+
+position: fixed !important;
+
+
+
+
+
+
+
+z-index: 1001 !important;
+
+
+
+
+
+
+
+top: auto !important;
+
+
+
+
+
+
+
+bottom: -6px !important;
+
+
+
+
+
+
+
+left: 50% !important;
+
+
+
+
+
+
+
+right: auto !important;
+
+
+
+
+
+
+
+transform: translateX(-50%) !important;
+
+
+
+
+
+
+
+margin: 0 !important;
+
+
+
+
+
+
+
+width: min(444px, 100%) !important;
+
+
+
+
+
+
+
+max-width: none !important;
+
+
+
+
+
+
+
+background: transparent !important;
+
+
+
+
+
+
+
+border: 0 !important;
+
+
+
+
+
+
+
+border-radius: 0 !important;
+
+
+
+
+
+
+
+box-shadow: none !important;
+
+
+
+
+
+
+
+overflow: hidden !important;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Tablet y desktop: esquina inferior derecha, tarjeta de 360px a 20px de los bordes */
+
+@media (min-width: 601px) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+hashtag#alloy-messaging-container {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+left: auto !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+right: 8px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+bottom: 2px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+transform: none !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width: 384px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</head>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<body>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd-wrap" id="cd-wrap">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd" role="dialog" aria-label="Navidad BCP">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<button type="button" class="cd__x" aria-label="Cerrar">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<svg viewBox="0 0 24 24" fill="none" stroke="hashtag#FF7800" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</button>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__head">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__decowrap" aria-hidden="true"><svg class="cd__deco" width="360" height="84" viewBox="0 0 360 84" aria-hidden="true"><path d="M0 4.0 L5 4.2 L10 4.7 L15 5.5 L20 6.5 L25 7.5 L30 8.5 L35 9.3 L40 9.8 L45 10.0 L50 9.8 L55 9.3 L60 8.5 L65 7.5 L70 6.5 L75 5.5 L80 4.7 L85 4.2 L90 4.0 L95 4.2 L100 4.7 L105 5.5 L110 6.5 L115 7.5 L120 8.5 L125 9.3 L130 9.8 L135 10.0 L140 9.8 L145 9.3 L150 8.5 L155 7.5 L160 6.5 L165 5.5 L170 4.7 L175 4.2 L180 4.0 L185 4.2 L190 4.7 L195 5.5 L200 6.5 L205 7.5 L210 8.5 L215 9.3 L220 9.8 L225 10.0 L230 9.8 L235 9.3 L240 8.5 L245 7.5 L250 6.5 L255 5.5 L260 4.7 L265 4.2 L270 4.0 L275 4.2 L280 4.7 L285 5.5 L290 6.5 L295 7.5 L300 8.5 L305 9.3 L310 9.8 L315 10.0 L320 9.8 L325 9.3 L330 8.5 L335 7.5 L340 6.5 L345 5.5 L350 4.7 L355 4.2 L360 4.0" stroke="hashtag#FFFFFF" stroke-opacity=".45" stroke-width="1" fill="none"></path><circle cx="15" cy="5.5" r="2.6" fill="hashtag#FFD36B"></circle><circle cx="45" cy="10.0" r="2.6" fill="hashtag#FFFFFF"></circle><circle cx="75" cy="5.5" r="2.6" fill="hashtag#FF9F45"></circle><circle cx="105" cy="5.5" r="2.6" fill="hashtag#FFD36B"></circle><circle cx="135" cy="10.0" r="2.6" fill="hashtag#FFFFFF"></circle><circle cx="165" cy="5.5" r="2.6" fill="hashtag#FF9F45"></circle><circle cx="195" cy="5.5" r="2.6" fill="hashtag#FFD36B"></circle><circle cx="225" cy="10.0" r="2.6" fill="hashtag#FFFFFF"></circle><circle cx="255" cy="5.5" r="2.6" fill="hashtag#FF9F45"></circle><circle cx="285" cy="5.5" r="2.6" fill="hashtag#FFD36B"></circle><circle cx="315" cy="10.0" r="2.6" fill="hashtag#FFFFFF"></circle><circle cx="345" cy="5.5" r="2.6" fill="hashtag#FF9F45"></circle><g stroke="hashtag#FFFFFF" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"><path d="M5 76H11M6.5 73.4L9.5 78.6M6.5 78.6L9.5 73.4"></path><path d="M177 76H183M178.5 73.4L181.5 78.6M178.5 78.6L181.5 73.4"></path><path d="M314 74H322M316.0 70.5L320.0 77.5M316.0 77.5L320.0 70.5"></path><path d="M347 44H353M348.5 41.4L351.5 46.6M348.5 46.6L351.5 41.4"></path><path d="M237 74H243M238.5 71.4L241.5 76.6M238.5 76.6L241.5 71.4"></path></g></svg></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__hi">¡Hola, {%let arr=split(replaceAll(head(split(profile.person.name.firstName," ")),"-"," ")," ")%}{%let str=""%}{{hashtag#each arr as |word|}}{%let str=concat(concat(str," "),camelCase(lowerCase(word)))%}{{/each}}{%let str_2=leftTrim(str)%}{{str_2}}! 🎄</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__ev">¡Gana <b>S/50,000</b> esta Navidad!</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<img class="cd__img" src="https://www.viabcp.com/wcm/connect/33e6b533-0da2-4869-8fc5-9e58bc910c92/Group+48095692.png?MOD=AJPERES&amp;CACHEID=ROOTWORKSPACE-33e6b533-0da2-4869-8fc5-9e58bc910c92-q5vGD6P&amp;cache=none" alt="" width="144" height="108">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__body">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__title">Cada S/100 en compras es <b>1 opción</b></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__row"><span class="cd__pill"><span class="cd__l">¡Multiplica x10 tus opciones con Cuotas Sin Intereses!</span><span class="cd__s">¡Multiplica x10 tus opciones con Cuotas Sin Intereses!</span></span></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__brands">Serán 20 ganadores. Tus compras con wallets también participan.</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__meta">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<svg viewBox="0 0 24 24" fill="none" stroke="hashtag#0A47F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div><b>Con tus Tarjetas de Crédito o Débito BCP</b><span class="cd__when"><span class="cd__l">Regístrate una sola vez. Hasta el 14 de enero</span><span class="cd__s">Regístrate una vez. Hasta el 14 de enero</span></span></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<button type="button" class="cd__cta">Inscríbete aquí<svg viewBox="0 0 20 20" fill="none" stroke="hashtag#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"></path></svg></button>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__legal">Aplican TyC. <span class="cd__l">El multiplicador de opciones solo es válido para tarjetas de crédito.</span><span class="cd__s">x10 solo con tarjetas de crédito.</span></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</body></html>
+
+
+
+
+<!doctype html>
+<html lang="es"><head><​script id="webviewDetectScript" type="text/javascript">
+(function() {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add('webview');
+ }
+})();
+<​/script>
+ <​meta charset="utf-8">
+ <​meta name="viewport" content="width=device-width, initial-scale=1">
+ <!--
+ IN-WEB CYBER BCP - variante GENERICA (adaptada al in-app web de AJO) - rediseno con Flexo
+
+ El HTML vive dentro de un iframe que crea el SDK: NO se usa position:fixed dentro del mensaje.
+ La posicion la define el bloque parent-styles (se copia a la pagina).
+
+ TIPOGRAFIA: el diseno usa Flexo / Flexo-Demi de viabcp.com. El iframe NO hereda las fuentes de la
+ pagina, por eso el script copia las reglas @font-face de Flexo desde la pagina al iframe.
+ Si no puede leerlas, cae a Arial sin romper nada.
+
+ CAMBIAR TEXTOS: cd__title, cd__pill, cd__brands, cd__meta (tarjeta y vigencia) y boton CTA.
+
+ TAGUEO DEL EXPERIMENTO (DGA): este HTML envia los clics del piloto (trackPromotionClick:
+ "Ver Ofertas" y "Cerrar Modal"). El View del piloto lo envia el script de Target (experiencia B)
+ y el View del control, el script de la experiencia A.
+
+ No dejes llaves dobles ni porcentaje-llave dentro de comentarios: AJO tambien los procesa.
+ -->
+
+ <​script>
+ (function () {
+ "use strict";
+
+ // ============================================================
+ // CONFIG
+ // ============================================================
+ var CONFIG = {
+ storageKey: "Cards-modal-inweb-cyber",
+ maxImpressionsPerDay: 3,
+
+ // Tagueo del experimento (definido por DGA). El "View" del piloto lo envia el script de Target.
+ tracking: {
+ promoName: "Beneficios TC - ViaBCP - F0011 - P", // CONFIRMAR el codigo del experimento con DGA
+ ctaPosition: "Ver Ofertas",
+ closePosition: "Cerrar Modal",
+
+ // Impresion real del modal (formato anterior, trackAction). Pon enabled:false si DGA no la quiere.
+ impression: {
+ enabled: true,
+ group: "ViaBCP-beneficios-tc",
+ category: "Modal in-web Cyber BCP",
+ label: "P-001"
+ }
+ },
+
+ // Debe ir codificado con encodeURIComponent e incluir el pcid. CONFIRMAR el destino de la variante.
+ ctaUrl: "https%3A%2F%2Fwww.viabcp.com%2Fbeneficios%2Fcuotas-sin-intereses%3Fpcid%3Dviabcp%3Abeneficios%3Acuotas-sin-intereses%3Acyber%3Amasivo%3Ainweb",
+
+ containerId: "alloy-messaging-container"
+ };
+
+ // Arranca en cuanto el HTML esta listo (no espera a que baje la ilustracion): asi el contenedor
+ // del SDK pasa rapido de su estilo por defecto (fondo negro, 100vh) al del modal.
+ function init() {
+ var parentWin = window.parent;
+ var parentDoc = parentWin.document;
+ var container = parentDoc.getElementById(CONFIG.containerId);
+ var wrap = document.getElementById("cd-wrap");
+ var btnCta = document.querySelector(".cd__cta");
+ var btnClose = document.querySelector(".cd__x");
+ var observer = null;
+
+ function setContainerHeight(px) {
+ if (!container) return;
+ container.style.setProperty("height", px + "px", "important");
+ container.style.setProperty("max-height", px + "px", "important");
+ }
+
+ function dataLayer() {
+ parentWin.digitalData = parentWin.digitalData || [];
+ return parentWin.digitalData;
+ }
+
+ // Clic del experimento (formato DGA)
+ function trackClick(position) {
+ try {
+ dataLayer().push({
+ promotion: {
+ name: CONFIG.tracking.promoName,
+ creative: "Button",
+ position: position
+ },
+ event: "trackPromotionClick"
+ });
+ } catch (e) { }
+ }
+
+ // Impresion real del modal (opcional)
+ function trackImpression() {
+ var imp = CONFIG.tracking.impression;
+ if (!imp || !imp.enabled) return;
+ try {
+ dataLayer().push({
+ action: {
+ group: imp.group,
+ category: imp.category,
+ name: "Impression",
+ label: imp.label
+ },
+ event: "trackAction"
+ });
+ } catch (e) { }
+ }
+
+ // El SDK escucha clics en enlaces adbinapp://. Se crea uno temporal, se hace clic y se elimina.
+ function fireSdkLink(href) {
+ var a = document.createElement("a");
+ a.href = href;
+ a.style.display = "none";
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ }
+
+ function today() {
+ var d = new Date();
+ return d.getFullYear() + "-" +
+ String(d.getMonth() + 1).padStart(2, "0") + "-" +
+ String(d.getDate()).padStart(2, "0");
+ }
+
+ function readStore() {
+ try {
+ return JSON.parse(parentWin.localStorage.getItem(CONFIG.storageKey)) || {};
+ } catch (e) {
+ return {};
+ }
+ }
+
+ function writeStore(data) {
+ try {
+ parentWin.localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+ } catch (e) { }
+ }
+
+ // Solo registra. La decision de mostrar o no el mensaje se toma antes (AJO y script de Target).
+ function registerImpression() {
+ var data = readStore();
+ var day = today();
+
+ if (data.impressionDate !== day) {
+ data.impressionDate = day;
+ data.impressionsToday = 1;
+ } else {
+ data.impressionsToday = (data.impressionsToday || 0) + 1;
+ }
+
+ data.lastImpressionTimestamp = Date.now();
+
+ if (data.impressionsToday >= CONFIG.maxImpressionsPerDay) {
+ data.cooldownStart = Date.now();
+ }
+
+ writeStore(data);
+ }
+
+ // El contenedor esta fuera del iframe: sus estilos viven en la pagina host.
+ function injectParentStyles() {
+ var src = document.getElementById("parent-styles");
+ if (!src) return;
+ var old = parentDoc.getElementById("parent-styles");
+ if (old) old.remove();
+ parentDoc.head.appendChild(src.cloneNode(true));
+ }
+
+// Copia las @font-face de Flexo de la pagina al iframe (el iframe no hereda fuentes).
+
+function copyParentFonts() {
+
+var css = "";
+
+var sheets = parentDoc.styleSheets;
+
+for (var i = 0; i < sheets.length; i++) {
+
+var rules;
+
+try {
+
+rules = sheets[i].cssRules;
+
+} catch (e) {
+
+continue; // hoja de otro dominio: no se puede leer
+
+}
+
+if (!rules) continue;
+
+var base = sheets[i].href || parentDoc.baseURI;
+
+for (var j = 0; j < rules.length; j++) {
+
+var r = rules[j];
+
+if (r.type !== 5) continue; // 5 = CSSFontFaceRule
+
+if (!/flexo/i.test(r.style.getPropertyValue("font-family"))) continue;
+
+css += r.cssText.replace(/url\((['"]?)([^'")]+)\1\)/g, function (m, q, u) {
+
+try {
+
+return 'url("' + new URL(u, base).href + '")';
+
+} catch (e) {
+
+return m;
+
+}
+
+}) + "\n";
+
+}
+
+}
+
+if (!css) return;
+
+var st = document.createElement("style");
+
+st.id = "cd-fonts";
+
+st.textContent = css;
+
+document.head.appendChild(st);
+
+}
+
+
+
+// El contenedor mide lo que mide el contenido (incluye el aire para la ilustracion y la sombra).
+
+// Mobile compacto segun el ancho de la PAGINA (mismo corte que parent-styles: 600px),
+
+// y sin comercios si ademas la pagina mide menos de 750px de alto.
+
+function applyViewportClass() {
+
+var mobile = parentWin.innerWidth <= 600;
+
+var root = document.documentElement;
+
+root.classList.toggle("is-mobile", mobile);
+
+root.classList.toggle("is-short", mobile && parentWin.innerHeight < 750);
+
+}
+
+
+
+function syncLayout() {
+
+applyViewportClass();
+
+setContainerHeight(wrap.offsetHeight);
+
+}
+
+
+
+function cleanup() {
+
+if (observer) observer.disconnect();
+
+parentWin.removeEventListener("resize", syncLayout);
+
+}
+
+
+
+// ----- Arranque -----
+
+setContainerHeight(0);
+
+injectParentStyles();
+
+try {
+
+copyParentFonts();
+
+} catch (e) { }
+
+registerImpression();
+
+trackImpression();
+
+
+
+syncLayout();
+
+parentWin.addEventListener("resize", syncLayout);
+
+if (window.ResizeObserver) {
+
+observer = new ResizeObserver(syncLayout);
+
+observer.observe(wrap);
+
+}
+
+if (document.fonts && document.fonts.ready) {
+
+document.fonts.ready.then(syncLayout);
+
+}
+
+
+
+btnClose.addEventListener("click", function () {
+
+trackClick(CONFIG.tracking.closePosition);
+
+cleanup();
+
+fireSdkLink("adbinapp://dismiss?interaction=cancel");
+
+});
+
+
+
+btnCta.addEventListener("click", function () {
+
+var data = readStore();
+
+data.lastClickDate = today();
+
+data.lastClickTimestamp = Date.now();
+
+writeStore(data);
+
+
+
+trackClick(CONFIG.tracking.ctaPosition);
+
+cleanup();
+
+fireSdkLink("adbinapp://dismiss?interaction=clicked&link=" + CONFIG.ctaUrl);
+
+});
+
+}
+
+
+
+i
+
+f (document.readyState === "loading") {
+
+
+
+document.addEventListener("DOMContentLoaded", init);
+
+
+
+} else {
+
+
+
+init();
+
+
+
+}
+
+
+
+})();
+
+
+
+<​/script>
+
+
+
+
+
+
+
+<​style>
+
+
+
+html, body {
+
+
+
+margin: 0;
+
+
+
+padding: 0;
+
+
+
+background: transparent;
+
+
+
+}
+
+
+
+
+
+
+
+* {
+
+
+
+box-sizing: border-box;
+
+
+
+}
+
+
+
+
+
+
+
+/* Aire alrededor de la tarjeta: arriba para la ilustracion que sobresale, abajo y lados para la sombra */
+
+
+
+.cd-wrap {
+
+
+
+padding: 30px 12px 18px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd {
+
+
+
+--navy: hashtag#002A8D;
+
+
+
+--text: hashtag#4D5B70;
+
+
+
+--legal: hashtag#868F9E;
+
+
+
+--blue: hashtag#0A47F0;
+
+
+
+--primary: hashtag#0030B3;
+
+
+
+--orange: hashtag#FF7800;
+
+
+
+--f: 'Flexo', Arial, sans-serif;
+
+
+
+--fd: 'Flexo-Demi', 'Flexo', Arial, sans-serif;
+
+
+
+position: relative;
+
+
+
+width: 100%;
+
+
+
+background: hashtag#fff;
+
+
+
+color: var(--text);
+
+
+
+border-radius: 16px;
+
+
+
+font-family: var(--f);
+
+
+
+font-weight: 400;
+
+
+
+box-shadow: 0 6px 20px rgba(0, 42, 141, .25);
+
+
+
+}
+
+
+
+
+
+
+
+.cd *,
+
+
+
+.cd {
+
+
+
+margin: 0;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__x {
+
+
+
+position: absolute;
+
+
+
+top: 8px;
+
+
+
+right: 8px;
+
+
+
+z-index: 2;
+
+
+
+width: 30px;
+
+
+
+height: 30px;
+
+
+
+padding: 0;
+
+
+
+border: none;
+
+
+
+border-radius: 50%;
+
+
+
+background: hashtag#fff;
+
+
+
+display: flex;
+
+
+
+align-items: center;
+
+
+
+justify-content: center;
+
+
+
+cursor: pointer;
+
+
+
+box-shadow: 0 1px 6px rgba(0, 0, 0, .2);
+
+
+
+}
+
+
+
+
+
+
+
+.cd__x svg {
+
+
+
+width: 14px;
+
+
+
+height: 14px;
+
+
+
+}
+
+
+
+
+
+
+
+.cd__head {
+
+
+
+position: relative;
+
+
+
+height: 84px;
+
+
+
+border-radius: 16px 16px 0 0;
+
+
+
+padding: 14px 18px;
+
+
+
+color: hashtag#fff;
+
+
+
+background: linear-gradient(90deg, hashtag#2963EC 0%, hashtag#3D84F0 50%, hashtag#6BC8F0 100%);
+
+
+
+}
+
+.cd__hi {
+
+
+
+
+
+
+
+font-family: var(--f);
+
+
+
+
+
+
+
+font-size: 14px;
+
+
+
+
+
+
+
+line-height: 1.3;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Titulo en dos lineas: el ancho maximo lo mantiene a la izquierda de la ilustracion */
+
+
+
+
+
+
+
+.cd__ev {
+
+
+
+
+
+
+
+max-width: 150px;
+
+
+
+
+
+
+
+margin-top: 3px;
+
+
+
+
+
+
+
+font-family: var(--f);
+
+
+
+
+
+
+
+font-weight: 400;
+
+
+
+
+
+
+
+font-size: 20px;
+
+
+
+
+
+
+
+line-height: 1.15;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__ev b,
+
+
+
+
+
+
+
+.cd__title b {
+
+
+
+
+
+
+
+font-family: var(--fd);
+
+
+
+
+
+
+
+font-weight: 400;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__title b {
+
+
+
+
+
+
+
+color: var(--blue);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__img {
+
+
+
+
+
+
+
+position: absolute;
+
+
+
+
+
+
+
+right: 44px;
+
+
+
+
+
+
+
+top: -24px;
+
+
+
+
+
+
+
+z-index: 1;
+
+
+
+
+
+
+
+width: 144px;
+
+
+
+
+
+
+
+height: 108px;
+
+
+
+
+
+
+
+pointer-events: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__body {
+
+
+
+
+
+
+
+padding: 14px 18px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__title {
+
+
+
+
+
+
+
+font-family: var(--f);
+
+
+
+
+
+
+
+font-weight: 400;
+
+
+
+
+
+
+
+font-size: 20px;
+
+
+
+
+
+
+
+line-height: 1.25;
+
+
+
+
+
+
+
+color: var(--navy);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__row {
+
+
+
+
+
+
+
+display: flex;
+
+
+
+
+
+
+
+align-items: center;
+
+
+
+
+
+
+
+gap: 8px;
+
+
+
+
+
+
+
+margin-top: 10px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__pill {
+
+
+
+
+
+
+
+display: inline-block;
+
+
+
+
+
+
+
+white-space: nowrap;
+
+
+
+
+
+
+
+background: var(--primary);
+
+
+
+
+
+
+
+color: hashtag#fff;
+
+
+
+
+
+
+
+font-family: var(--fd);
+
+
+
+
+
+
+
+font-size: 14px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+padding: 4px 8px;
+
+
+
+
+
+
+
+border-radius: 2px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__brands {
+
+
+
+
+
+
+
+margin-top: 10px;
+
+
+
+
+
+
+
+font-size: 14px;
+
+
+
+
+
+
+
+line-height: 1.4;
+
+
+
+
+
+
+
+color: var(--text);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__meta {
+
+
+
+
+
+
+
+display: flex;
+
+
+
+
+
+
+
+gap: 8px;
+
+
+
+
+
+
+
+align-items: flex-start;
+
+
+
+
+
+
+
+margin-top: 10px;
+
+
+
+
+
+
+
+font-size: 14px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+color: var(--navy);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__meta svg {
+
+
+
+
+
+
+
+flex: none;
+
+
+
+
+
+
+
+width: 16px;
+
+
+
+
+
+
+
+height: 16px;
+
+
+
+
+
+
+
+margin-top: 2px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__meta b {
+
+
+
+
+
+
+
+font-family: var(--fd);
+
+
+
+
+
+
+
+font-weight: 400;
+
+
+
+
+
+
+
+color: var(--navy);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__when {
+
+
+
+
+
+
+
+display: block;
+
+
+
+
+
+
+
+font-family: var(--f);
+
+
+
+
+
+
+
+color: var(--text);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__cta {
+
+
+
+
+
+
+
+display: flex;
+
+
+
+
+
+
+
+justify-content: center;
+
+
+
+
+
+
+
+align-items: center;
+
+
+
+
+
+
+
+gap: 8px;
+
+
+
+
+
+
+
+width: 100%;
+
+
+
+
+
+
+
+margin-top: 12px;
+
+
+
+
+
+
+
+height: 44px;
+
+
+
+
+
+
+
+padding: 0;
+
+
+
+
+
+
+
+border: none;
+
+
+
+
+
+
+
+border-radius: 22px;
+
+
+
+
+
+
+
+background: var(--orange);
+
+
+
+
+
+
+
+color: hashtag#fff;
+
+
+
+
+
+
+
+font-family: var(--fd);
+
+
+
+
+
+
+
+font-weight: 400;
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+cursor: pointer;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__cta svg {
+
+
+
+
+
+
+
+flex: none;
+
+
+
+
+
+
+
+width: 20px;
+
+
+
+
+
+
+
+height: 20px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__cta:focus-visible,
+
+
+
+
+
+
+
+.cd__x:focus-visible {
+
+
+
+
+
+
+
+outline: 2px solid var(--navy);
+
+
+
+
+
+
+
+outline-offset: 2px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.cd__legal {
+
+
+
+
+
+
+
+margin-top: 8px;
+
+
+
+
+
+
+
+text-align: center;
+
+
+
+
+
+
+
+font-size: 12px;
+
+
+
+
+
+
+
+line-height: 16px;
+
+
+
+
+
+
+
+color: var(--legal);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* MOBILE COMPACTO (diseno: max. 40% de la pantalla).
+
+
+
+
+
+
+
+Dentro del iframe no sirve @media (max-width:600px): en desktop el iframe mide 384px y tambien
+
+
+
+
+
+
+
+entraria. Por eso el script pone la clase is-mobile cuando la PAGINA mide 600px o menos. */
+
+
+
+
+
+
+
+.is-mobile .cd__head {
+
+
+
+
+
+
+
+height: auto;
+
+
+
+
+
+
+
+padding: 8px 16px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* El ancho maximo deja libre el espacio de la ilustracion: si el texto no cabe, pasa a dos lineas */
+
+
+
+
+
+
+
+.is-mobile .cd__ev {
+
+
+
+
+
+
+
+max-width: calc(100% - 133px);
+
+
+
+
+
+
+
+margin-top: 2px;
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__img {
+
+
+
+
+
+
+
+width: 101px;
+
+
+
+
+
+
+
+height: 76px;
+
+
+
+
+
+
+
+top: -18px;
+
+
+
+
+
+
+
+right: 40px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__body {
+
+
+
+
+
+
+
+padding: 10px 16px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__title {
+
+font-size: 16px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+line-height: 20px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__brands {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Pantallas bajas (menos de 750px de alto): se ocultan los comercios para no pasar el 40%.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Tampoco sirve @media (max-height) aqui: el alto del iframe es el del propio modal. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-short .cd__brands {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+display: none;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__row,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__meta {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__cta {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+height: 40px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+margin-top: 6px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__legal {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+margin-top: 4px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Celulares angostos (360px o menos): la ilustracion se achica para dejarle espacio al titulo */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@media (max-width: 370px) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__ev {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+max-width: calc(100% - 120px);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__img {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width: 88px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+height: 66px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+top: -12px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+right: 40px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@media (max-width: 340px) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.is-mobile .cd__pill {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+white-space: normal;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- Este bloque se copia al head de la pagina host: ahi vive el contenedor del SDK (fuera del iframe) -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<​style id="parent-styles">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Sin fondo atenuado: el mockup recomienda mobile anclado abajo y tablet/desktop en la esquina */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+hashtag#alloy-overlay-container {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+display: none !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Mobile: anclado abajo, centrado. La tarjeta queda a 12px del borde (el contenedor trae 18px de aire) */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+hashtag#alloy-messaging-container {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+position: fixed !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+z-index: 1001 !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+top: auto !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+bottom: -6px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+left: 50% !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+right: auto !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+transform: translateX(-50%) !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+margin: 0 !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width: min(444px, 100%) !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+max-width: none !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+background: transparent !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+border: 0 !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+border-radius: 0 !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+box-shadow: none !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+overflow: hidden !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Tablet y desktop: esquina inferior derecha, tarjeta de 360px a 20px de los bordes */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@media (min-width: 601px) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+hashtag#alloy-messaging-container {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+left: auto !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+right: 8px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+bottom: 2px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+transform: none !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width: 384px !important;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</head>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<body>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd-wrap" id="cd-wrap">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd" role="dialog" aria-label="Cyber BCP">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<button type="button" class="cd__x" aria-label="Cerrar">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<svg viewBox="0 0 24 24" fill="none" stroke="hashtag#FF7800" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</button>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__head">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__hi">¡{%let arr=split(replaceAll(head(split(profile.person.name.firstName," ")),"-"," ")," ")%}{%let str=""%}{{hashtag#each arr as |word|}}{%let str=concat(concat(str," "),camelCase(lowerCase(word)))%}{{/each}}{%let str_2=leftTrim(str)%}{{str_2}}!</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__ev">Ya empezó el <b>Cyber BCP</b></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<img class="cd__img" src="https://www.viabcp.com/wcm/connect/33e6b533-0da2-4869-8fc5-9e58bc910c92/Group+48095692.png?MOD=AJPERES&amp;CACHEID=ROOTWORKSPACE-33e6b533-0da2-4869-8fc5-9e58bc910c92-q5vGD6P&amp;cache=none" alt="" width="144" height="108">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__body">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__title">Marcas con <b>descuentos exclusivos</b></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__row"><span class="cd__pill">Hasta 12 cuotas sin intereses</span></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__brands">Ishop, Despegar, La Curacao, Pandora y muchas más</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__meta">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<svg viewBox="0 0 24 24" fill="none" stroke="hashtag#0A47F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path></svg>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div><b>Con tu tarjeta de crédito Visa o Amex BCP</b><span class="cd__when">Hasta el 8 de nov</span></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<button type="button" class="cd__cta">Ver ofertas<svg viewBox="0 0 20 20" fill="none" stroke="hashtag#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"></path></svg></button>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div class="cd__legal">Aplican TyC. Vigencia según comercio.</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+</body></html>
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   13:38
+<!doctype html>
+<html><head><​script id="webviewDetectScript" type="text/javascript">
+(function() {
+ var isIOSWebView = window.webkit &&
+ window.webkit.messageHandlers &&
+ window.webkit.messageHandlers.inAppContentHeightHandler;
+ var isAndroidWebView = window.inAppContentHeightHandler &&
+ window.inAppContentHeightHandler.run;
+ if (isIOSWebView || isAndroidWebView) {
+ document.documentElement.classList.add('webview');
+ }
+})();
+<​/script>
+ <​meta type="templateProperties" name="modal" label="adobe-label:modal" icon="adobe-icon:modal">
+ <​meta type="templateZone" name="default" label="Default" classname="body" definition="[&quot;CloseBtn&quot;, &quot;Image&quot;, &quot;Text&quot;, &quot;Buttons&quot;]">
+
+ <​meta type="templateDefaultAnimations" displayanimation="top" dismissanimation="top">
+ <​meta type="templateDefaultSize" width="80" height="60">
+ <​meta type="templateDefaultPosition" verticalalign="center" verticalinset="0" horizontalalign="center" horizontalinset="0">
+ <​meta type="templateDefaultGesture">
+ <​meta type="templateDefaultUiTakeover" enable="true">
+
+ <​meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+ <​meta charset="UTF-8">
+
+ <!-- Estilos para la offer -->
+ <​style> hashtag#alloy-overlay-container { z-index: 1000 !important; background-color: rgba(0, 0, 0, 0.5) !important; } hashtag#alloy-messaging-container { z-index: 1001 !important; width: calc(100% - 16px) !important; max-width: 326px !important; height: 370px !important; background-color: none !important;} /* Desktop */ @media (min-width: 990px) { hashtag#alloy-overlay-container { display: none !important; } hashtag#alloy-messaging-container { position: fixed !important; bottom: 20px !important; right: 12px !important; left: auto !important; top: auto !important; margin: 0 !important; transform: none !important; border-radius: 20px !important; background-color: transparent !important; } } <​/style>
+ <​style>
+ /* Fin Estilos para la offer */
+
+ @keyframes cardImageIn {
+ from {
+ opacity: 0;
+ /* transform: translateX(-50%) translateY(24px) scale(0.9); */
+ }
+ to {
+ opacity: 1;
+ /* transform: translateX(-50%) translateY(0) scale(1); */
+ }
+ }
+
+ @keyframes cardFloat {
+ 0%,
+ 100% {
+ transform: translateY(0);
+ }
+ 50% {
+ transform: translateY(-6px);
+ }
+ }
+
+ @keyframes backgroundIn {
+ from {
+ opacity: 0;
+ transform: scaleX(0.85);
+ }
+ to {
+ opacity: 1;
+ transform: scaleX(1);
+ }
+ }
+
+html {
+
+margin: 0;
+
+padding: 0;
+
+text-align: center;
+
+width: 100%;
+
+height: 100%;
+
+font-family: adobe-clean, 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+
+Roboto, sans-serif;
+
+}
+
+
+
+body {
+
+margin: 0;
+
+padding: 0;
+
+text-align: center;
+
+width: auto;
+
+height: 100%;
+
+/* font-family: adobe-clean, 'Source Sans Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+
+Roboto, sans-serif; */
+
+font-family: 'Flexo', sans-serif;
+
+border-radius: 20px;
+
+}
+
+
+
+.body{
+
+
+
+display:flex;
+
+
+
+flex-direction:row;
+
+
+
+align-items:center;
+
+
+
+justify-content:space-between;
+
+
+
+padding:12px;
+
+
+
+border-radius:20px;
+
+
+
+background:hashtag#fff;
+
+/* border: 3px solid hashtag#E45E00; */
+
+
+
+box-sizing:border-box;
+
+}
+
+
+
+body {
+
+height: 100%;
+
+}
+
+
+
+html.webview body {
+
+padding-top: env(safe-area-inset-top, 0px);
+
+padding-bottom: env(safe-area-inset-bottom, 0px);
+
+padding-left: env(safe-area-inset-left, 0px);
+
+padding-right: env(safe-area-inset-right, 0px);
+
+box-sizing: border-box;
+
+}
+
+
+
+h3 {
+
+margin: 0.4rem auto;
+
+}
+
+p,
+
+.body-text {
+
+margin: 0.4rem auto;
+
+color: hashtag#202e44;
+
+/* font-family: "Flexo-Demi", sans-serif; */
+
+font-size: 16px;
+
+font-weight: 500;
+
+line-height: 24px;
+
+}
+
+.body-text h3 {
+
+text-align: center;
+
+color: hashtag#002a8d !important;
+
+font-size: 20px !important;
+
+/* font-family: "Flexo-Demi", sans-serif; */
+
+line-height: 28px;
+
+}
+
+
+
+.body {
+
+display: flex;
+
+flex-direction: column;
+
+background-color: hashtag#fff;
+
+color: #333333;
+
+width: auto;
+
+min-height: 100%;
+
+text-align: center;
+
+align-items: center;
+
+background-size: cover;
+
+box-sizing: border-box;
+
+}
+
+/* Native WebView only (html.webview): larger corner radius for edge-to-edge in-app.
+
+
+
+Editor/browser preview keeps 0.3rem on .body above — preview corners differ from shipped in-app. */
+
+
+
+html.webview .body {
+
+
+
+border-radius: 1rem;
+
+
+
+width: 100%;
+
+
+
+box-sizing: border-box;
+
+
+
+}
+
+
+
+
+
+
+
+/* Let fit-to-content messages shrink the document body to rendered content
+
+so height measurement is not pinned to the native container viewport. */
+
+
+
+
+
+
+
+body.fit-to-content {
+
+
+
+
+
+
+
+height: auto;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.content {
+
+
+
+
+
+
+
+width: 100%;
+
+
+
+
+
+
+
+height: 100%;
+
+
+
+
+
+
+
+display: flex;
+
+
+
+
+
+
+
+justify-content: center;
+
+
+
+
+
+
+
+flex-direction: column;
+
+
+
+
+
+
+
+position: relative;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a {
+
+
+
+
+
+
+
+text-decoration: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.image{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width:180px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+flex-grow:0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+flex-shrink:0;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+display:flex;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+align-items:center;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+justify-content:center;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+position:relative;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+background-image: url("https://www.viabcp.com/wcm/connect/c87147d3-3534-4a2d-a4bf-f878914acddd/CURVA_VECTOR.png?MOD=AJPERES&amp;CACHEID=ROOTWORKSPACE-c87147d3-3534-4a2d-a4bf-f878914acddd-pPci1Wg&cache=false");
+
+
+
+
+
+
+
+aspect-ratio: 210 / 194;
+
+
+
+
+
+
+
+background-size: contain;
+
+
+
+
+
+
+
+background-repeat: no-repeat;
+
+
+
+
+
+
+
+background-position: center center;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.image img{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width:160px;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* height:70px; */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+object-fit:cover;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* border-radius:10px; */
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.image img:first-child {
+
+
+
+
+
+
+
+/* position: absolute; */
+
+
+
+
+
+
+
+max-width: 140px;
+
+
+
+
+
+
+
+aspect-ratio: 239 / 154;
+
+
+
+
+
+
+
+animation: cardImageIn 0.55s 0.25s ease-out both, cardFloat 3s 0.8s ease-in-out infinite;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.image.empty-image {
+
+
+
+
+
+
+
+display: none;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.empty-image ~ .text {
+
+
+
+
+
+
+
+flex-grow: 1;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.text {
+
+
+
+
+
+
+
+text-align: center;
+
+
+
+
+
+
+
+color: hashtag#0A47F0;
+
+
+
+
+
+
+
+line-height: 1.25rem;
+
+
+
+
+
+
+
+font-size: 0.875rem;
+
+
+
+
+
+
+
+padding: 0 0.8rem;
+
+
+
+
+
+
+
+width: 100%;
+
+
+
+
+
+
+
+box-sizing: border-box;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.text h3 {
+
+
+
+
+
+
+
+color: hashtag#202e44;
+
+
+
+
+
+
+
+/* font-family: "Flexo-Demi", sans-serif; */
+
+
+
+
+
+
+
+font-size: 16px;
+
+
+
+
+
+
+
+font-weight: 600;
+
+
+
+
+
+
+
+line-height: 24px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.title {
+
+
+
+
+
+
+
+line-height: 1.3125rem;
+
+
+
+
+
+
+
+font-size: 1.025rem;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.buttons {
+
+
+
+
+
+
+
+width: auto;
+
+
+
+
+
+
+
+display: flex;
+
+
+
+
+
+
+
+flex-direction: column;
+
+
+
+
+
+
+
+font-size: 1rem;
+
+
+
+
+
+
+
+line-height: 1.3rem;
+
+
+
+
+
+
+
+text-decoration: none;
+
+
+
+
+
+
+
+text-align: center;
+
+
+
+
+
+
+
+box-sizing: border-box;
+
+
+
+
+
+
+
+padding: 0;
+
+
+
+
+
+
+
+/* padding-top: 0.4rem; */
+
+
+
+
+
+
+
+gap: 0.3125rem;
+
+
+
+
+
+
+
+flex-shrink:0;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.button {
+
+
+
+
+
+
+
+flex-grow: 1;
+
+
+
+
+
+
+
+background-color: hashtag#ff7800;
+
+
+
+
+
+
+
+border-radius: 20px !important;
+
+
+
+
+
+
+
+/* border:2px solid hashtag#E45E00; */
+
+
+
+
+
+
+
+color: hashtag#ffffff;
+
+
+
+
+
+
+
+border-radius: 0.25rem;
+
+
+
+
+
+
+
+cursor: pointer;
+
+
+
+
+
+
+
+padding: 0.3rem;
+
+
+
+
+
+
+
+gap: 0.5rem;
+
+
+
+
+
+
+
+font-weight: 600;
+
+
+
+
+
+
+
+/* padding: 8px 50px; */
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.btnClose {
+
+
+
+
+
+
+
+color: #000000;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.closeBtn {
+
+
+
+
+
+
+
+align-self: flex-end;
+
+
+
+
+
+
+
+color: #000000;
+
+
+
+
+
+
+
+border: 2px solid hashtag#fff;
+
+
+
+
+
+
+
+border-radius: 50%;
+
+
+
+
+
+
+
+background: hashtag#fff;
+
+
+
+
+
+
+
+padding: 2px;
+
+
+
+
+
+
+
+box-shadow: 0px 4px 8px rgba(0, 36, 115, 0.18), 0px 1px 3px rgba(0, 36, 115, 0.12);
+
+
+
+
+
+
+
+/* width: 1.8rem; */
+
+
+
+
+
+
+
+/* height: 1.8rem; */
+
+
+
+
+
+
+
+/* margin-top: 1rem; */
+
+
+
+
+
+
+
+/* margin-right: 0.3rem; */
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.closeBtn a svg path {
+
+
+
+
+
+
+
+fill: hashtag#ff7800 !important;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.closeBtn img {
+
+
+
+
+
+
+
+width: 100%;
+
+
+
+
+
+
+
+height: 100%;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.body.tc0091 {
+
+
+
+
+
+
+
+/* background-image: linear-gradient(to right, hashtag#fff6e6, hashtag#fff6e6), linear-gradient(45deg, hashtag#ff7e5f, hashtag#002a8d);
+
+
+
+
+
+
+
+background-clip: padding-box, border-box;
+
+
+
+
+
+
+
+background-origin: padding-box, border-box;
+
+
+
+
+
+
+
+border: 3px solid transparent; */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+box-shadow: 0px 5px 5px -3px rgba(82, 112, 148, 0.2), 0px 3px 14px 2px rgba(82, 112, 148, 0.12);
+
+
+
+
+
+
+
+box-sizing: border-box;
+
+
+
+
+
+
+
+height: max-content;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+@media(max-width:768px){
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.body{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+flex-direction:column;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+min-height:120px;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+.body.tc0091 {
+
+
+
+
+
+
+
+background-color: hashtag#fff6e6;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.text{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+text-align:center;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.buttons{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+width:100%;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+<​style type="text/css" id="editor-styles">
+
+
+
+
+
+
+
+.progressBar-title {
+
+
+
+
+
+
+
+animation: delayedShow 0s 0.3s forwards;
+
+
+
+
+
+
+
+opacity: 0;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.progressBar {
+
+
+
+
+
+
+
+background-color: rgb(225, 225, 225);
+
+
+
+
+
+
+
+color: rgb(75, 75, 75);
+
+
+
+
+
+
+
+height: 6px;
+
+
+
+
+
+
+
+overflow: hidden;
+
+
+
+
+
+
+
+width: 192px;
+
+
+
+
+
+
+
+border-radius: 3px;
+
+
+
+
+
+
+
+z-index: 1;
+
+
+
+
+
+
+
+margin: 5px;
+
+
+
+
+
+
+
+animation: delayedShow 0s 0.3s forwards;
+
+
+
+
+
+
+
+opacity: 0;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.progressBar-fill {
+
+
+
+
+
+
+
+height: 6px;
+
+
+
+
+
+
+
+position: relative;
+
+
+
+
+
+
+
+width: 136px;
+
+
+
+
+
+
+
+background-color: hashtag#1473e6;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+will-change: transform;
+
+
+
+
+
+
+
+transition: width 1s;
+
+
+
+
+
+
+
+transition-timing-function: ease;
+
+
+
+
+
+
+
+animation: indeterminate-loop-ltr 1s infinite;
+
+
+
+
+
+
+
+animation-timing-function: ease;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@keyframes delayedShow {
+
+
+
+
+
+
+
+to {
+
+
+
+
+
+
+
+opacity: 1;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@keyframes indeterminate-loop-ltr {
+
+
+
+
+
+
+
+from {
+
+
+
+
+
+
+
+transform: translate(-136px);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+to {
+
+
+
+
+
+
+
+transform: translate(192px);
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+hashtag#loadingErrorMsg {
+
+
+
+
+
+
+
+color: hashtag#ff0000;
+
+
+
+
+
+
+
+font-weight: bold;
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+<​/style>
+
+
+
+
+
+
+
+</head>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<body>
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = ""%}
+
+
+
+
+
+
+
+{%let tarjetaNombre = ""%}
+
+
+
+
+
+
+
+{%let tarjetaImagen = ""%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{{hashtag#each profile._bcp.transient.customer.leads as |lead|}}
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = ""%}
+
+{%hashtag#if lead.leadCode = "TCRMIN"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRMIN"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRCLB"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRCLB"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRPL1"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRPL1"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRLY2"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRLY2"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRBA7"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRBA7"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRPLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRPLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRORL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRORL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "AMXPLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "AMXPLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRINF"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRINF"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "AMXCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "AMXCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "AMXGLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "AMXGLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "AMXGRE"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "AMXGRE"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRLY1"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRLY1"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRLY3"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRLY3"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRLY5"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRLY5"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if lead.leadCode = "TCRLY4"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let leadCodeSeleccionado = "TCRLY4"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{{/each}}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRMIN"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Light"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/eab5002b-752b-4718-b940-bf35d210c200/visa_light.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502511598"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRCLB"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Clásica"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/96f31e3c-51f0-4fb3-bfea-a60f9d28c664/visa_clasica.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502425989"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Clásica LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/21fbd7e1-749e-4c43-8089-29aee4afbbf5/visa_clasica_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502442908"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRORL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Oro LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/99af6585-a3a8-4d53-bac6-ecc62c7b3faf/visa_oro_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502531277"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRPLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Platinum LATAM Pass"%}
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   13:42
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/7942bff9-32d9-48a4-928d-09daa9045595/visa_platinum_latam_pass.png?MOD=AJPERES&amp;attachment=
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/7942bff9-32d9-48a4-928d-09daa9045595/visa_platinum_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502678666"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRPL1"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Signature LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/bc719b16-6d6d-4d00-a03c-cf204caf1899/visa_signature_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502770162"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRBA7"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Infinite Sapphire LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/41fac69d-71c3-4334-97e0-6a0b22218db6/visa_sapphire_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502749520"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "TCRINF"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "Visa Infinite Iridium LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/d9d787b1-4257-4ffb-b1ac-c359ccb8cc30/visa_iridium_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502498819"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "AMXCLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "AMEX Clásica LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/60a174f4-585d-493d-a1a4-1306012c786a/amex_clasica_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502384119"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "AMXGLL"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaNombre = "AMEX Oro LATAM Pass"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/26e758e6-d7dc-4001-ae12-919b3ac8a6e6/amex_oro_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502396232"%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%/if%}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{%hashtag#if leadCodeSeleccionado = "AMXPLL"%}
+
+Ver el perfil de JoffreJoffre Hermosilla Salas
+Joffre Hermosilla Salas   13:45
+{%hashtag#if leadCodeSeleccionado = "AMXPLL"%}
+ {%let tarjetaNombre = "AMEX Platinum LATAM Pass"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/6c1bd9e8-1e8b-4cd1-b293-861d4ea408bc/amex_platinum_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502407049"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "AMXGRE"%}
+ {%let tarjetaNombre = "AMEX Black LATAM Pass"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/e2bbb0b8-cf4a-4f1b-9669-b186530086d6/amex_black_latam_pass.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502343095"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "TCRLY1"%}
+ {%let tarjetaNombre = "Visa Infinite Qore"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/6afe0e59-aa54-4ef7-8454-7b3de571f444/visa_infinite_qore.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502488015"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "TCRLY2"%}
+ {%let tarjetaNombre = "Visa Signature Qore"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/0e0c20df-9cc7-4581-bc77-042acac5a3df/visa_signature_qore.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502790905"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "TCRLY3"%}
+ {%let tarjetaNombre = "Visa Oro Qore"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/e409048f-ea7f-4ac8-a80d-492220f2c954/visa_oro_qore.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502542678"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "TCRLY4"%}
+ {%let tarjetaNombre = "Visa Platinum Qore"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/55f1e90e-205c-47bd-a216-8b0e0e976051/visa_platinum_qore.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502728947"%}
+{%/if%}
+
+{%hashtag#if leadCodeSeleccionado = "TCRLY5"%}
+ {%let tarjetaNombre = "Visa Clásica Qore"%}
+ {%let tarjetaImagen = "https://www.viabcp.com/wcm/connect/79f4cb26-572c-43f0-904d-91f91a9ba816/visa_clasica_qore.png?MOD=AJPERES&amp;attachment=false&amp;id=1789502467257"%}
+{%/if%}
+ <div class="body tc0091"><div class="closeBtn" data-uuid="15415a27-be73-4a73-be40-5bde92e4a5b2" data-btn-style="plain"><a aria-label="Close" class="btnClose" href="adbinapp://dismiss?interaction=cancel"><svg xmlns="http://www.w3.org/2000/svg" height="18" viewBox="0 0 18 18" width="18" class="close">
+ <rect id="Canvas" fill="hashtag#ffffff" opacity="0" width="18" height="18"></rect>
+ <path fill="currentColor" xmlns="http://www.w3.org/2000/svg" d="M13.2425,3.343,9,7.586,4.7575,3.343a.5.5,0,0,0-.707,0L3.343,4.05a.5.5,0,0,0,0,.707L7.586,9,3.343,13.2425a.5.5,0,0,0,0,.707l.707.7075a.5.5,0,0,0,.707,0L9,10.414l4.2425,4.243a.5.5,0,0,0,.707,0l.7075-.707a.5.5,0,0,0,0-.707L10.414,9l4.243-4.2425a.5.5,0,0,0,0-.707L13.95,3.343a.5.5,0,0,0-.70711-.00039Z"></path>
+</svg></a></div><div class="image" data-uuid="204ef90d-c1b3-4b58-bf42-d2c8df075738"><img src="{{tarjetaImagen}}" alt=""></div><div class="text" data-uuid="1874fce1-02c3-4d66-a619-1c10f37ca47b"><h3>¡Felicidades {%let arr=split(replaceAll(head(split(profile.person.name.firstName," ")),"-"," ")," ")%}{%let str=""%}{{hashtag#each arr as |word|}}{%let str=concat(concat(str," "),camelCase(lowerCase(word)))%}{{/each}}{%let str_2=leftTrim(str)%}{{str_2}}!</h3><div class="body-text">Tienes una tarjeta de crédito
+ <h3>
+ {{tarjetaNombre}}
+ </h3>
+ </div></div><div class="buttons" data-uuid="d5bbec1d-937e-4e5f-83fe-483e2791b671"><a class="button" data-uuid="efcac418-f369-4342-a9ca-fcf48d481bd3" href='adbinapp://dismiss?interaction=clicked&link=https://www.mitarjetabcp.viabcp.com/login'>¡La quiero!</a></div></div>
+ 
+
+<​script>
+ 
+ window.addEventListener("load", () => {
+ const btnCta = document.querySelector(".tc0091 .button");
+ const contenedorBody = document.querySelector(".body.tc0091");
+
+ if (contenedorBody) {
+ window.parent.digitalData.push({
+ "promotion": {
+ "name":"Catalogo - ViaBCP - Tarjetas - TC0091 - P",
+ "creative":"Modal",
+ "position":"Tienes una Tarjeta - {{tarjetaNombre}}"
+ },
+ event: "trackPromotionView",
+ });
+ }
+
+ if (btnCta) {
+ btnCta.addEventListener("click", () => {
+ window.parent.digitalData.push({
+ "promotion": {
+ "name":"Catalogo - ViaBCP - Tarjetas - TC0091 - P",
+ "creative":"Button",
+ "position":"La quiero"
+ },
+ event: "trackPromotionClick",
+ });
+ });
+ }
+ });
+<​/script></body></html>
+

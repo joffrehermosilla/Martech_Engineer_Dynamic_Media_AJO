@@ -187,6 +187,48 @@ export const TOOLS = [
       },
       required: ["action", "data"]
     }
+  },
+  {
+    name: "create_styled_text",
+    description: "Creates styled BCP / Peruvian Chicha / Bicolor typography SVG/canvas layers with multi-gradient fill, double stroke and 3D shadow.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "Headline or banner copy" },
+        stylePreset: { type: "string", enum: ["CHICHA_BCP", "PERU_BICOLOR", "NEON_FESTIVO", "CORPORATE_BCP"], default: "CHICHA_BCP" },
+        fontSize: { type: "number", default: 54 },
+        width: { type: "number", default: 900 },
+        height: { type: "number", default: 240 }
+      },
+      required: ["text"]
+    }
+  },
+  {
+    name: "apply_image_transformation",
+    description: "Applies resize, crop, rotation, filters, BCP watermark or animated motion (GIF/MP4) recipe over the active asset.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sourceImagePath: { type: "string", description: "Asset filename or catalog path" },
+        operations: { type: "array", items: { type: "object" }, description: "Transform operations: crop, watermark, rotate, brightness, contrast, motion" },
+        outputFormat: { type: "string", enum: ["png", "jpg", "webp", "avif", "svg", "gif", "mp4"], default: "png" },
+        motionEffect: { type: "string", enum: ["none", "ken_burns_pan", "slide_reveal", "pulse_cta"], default: "none" }
+      },
+      required: ["sourceImagePath"]
+    }
+  },
+  {
+    name: "generate_creative_copy",
+    description: "Generates audited marketing copy (headline, body, CTA, disclaimer) tailored for BCP channels (AJO InWeb, WhatsApp, Email).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        product: { type: "string", description: "BCP product or campaign" },
+        channel: { type: "string", enum: ["AJO_INWEB", "WHATSAPP", "EMAIL", "SOCIAL"], default: "AJO_INWEB" },
+        tone: { type: "string", enum: ["cercano", "premium", "urgente", "colorido_peru"], default: "cercano" }
+      },
+      required: ["product"]
+    }
   }
 ];
 
@@ -320,6 +362,82 @@ export async function handleCallTool(name, args = {}, ctx = {}) {
 
     case "mcp_fusion_dispatch":
       return await sendToWorkfrontFusion({ action: args.action, ...(args.data || {}) }, { webhookUrl: args.webhookUrl, actor: ctx.actor || "MCP_AGENT" });
+
+    case "create_styled_text": {
+      const text = String(args.text || "BCP");
+      const preset = args.stylePreset || "CHICHA_BCP";
+      const palettes = {
+        CHICHA_BCP: ["#FFE600", "#FF0080", "#00F5A0"],
+        PERU_BICOLOR: ["#FFFFFF", "#E11D48", "#FFFFFF"],
+        NEON_FESTIVO: ["#00E5FF", "#FF7800", "#FACC15"],
+        CORPORATE_BCP: ["#FFFFFF", "#FF7800", "#9AABFF"]
+      };
+      const cols = palettes[preset] || palettes.CHICHA_BCP;
+      const w = Number(args.width) || 900;
+      const h = Number(args.height) || 240;
+      const fs = Number(args.fontSize) || 54;
+      const safeTxt = text.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;" }[c]));
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${cols[0]}"/><stop offset="50%" stop-color="${cols[1]}"/><stop offset="100%" stop-color="${cols[2]}"/>
+    </linearGradient>
+  </defs>
+  <text x="50%" y="55%" text-anchor="middle" font-family="Archivo, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="#000000" transform="translate(5,6)">${safeTxt}</text>
+  <text x="50%" y="55%" text-anchor="middle" font-family="Archivo, Impact, sans-serif" font-weight="900" font-size="${fs}" fill="url(#g)" stroke="#05080E" stroke-width="6" paint-order="stroke">${safeTxt}</text>
+</svg>`;
+      return {
+        success: true,
+        mode: "simulated",
+        preset,
+        text,
+        colors: cols,
+        svgMarkup: svg,
+        dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+      };
+    }
+
+    case "apply_image_transformation": {
+      const fmt = (args.outputFormat || "png").toLowerCase();
+      const ops = Array.isArray(args.operations) ? args.operations : [];
+      if (args.motionEffect && args.motionEffect !== "none") {
+        ops.push({ type: "motion", effect: args.motionEffect, durationSec: 3 });
+      }
+      const normalizedFmt = ["gif", "mp4"].includes(fmt) ? "png" : fmt;
+      const editRes = await executeDamCraftEdit({
+        sourceImagePath: args.sourceImagePath || "assets/input_sample.png",
+        actions: ops,
+        outputFormat: normalizedFmt
+      });
+      return {
+        ...editRes,
+        requestedFormat: fmt,
+        motionEffect: args.motionEffect || "none",
+        notice: ["gif", "mp4"].includes(fmt)
+          ? `Receta de animación (${args.motionEffect || "pan"}) lista para render en canvas para formato ${fmt.toUpperCase()}.`
+          : undefined
+      };
+    }
+
+    case "generate_creative_copy": {
+      const product = String(args.product || "Préstamo al Toque BCP");
+      const channel = args.channel || "AJO_INWEB";
+      const tone = args.tone || "cercano";
+      const prompt = `Genera un titular corto (máx 8 palabras), cuerpo persuasivo (máx 25 palabras) y texto de botón CTA para '${product}' en canal ${channel} con tono ${tone} respetando las guías de BCP Perú.`;
+      const aiRes = await executePromptWithFallback(prompt, "Eres copywriter senior de BCP Perú. Incluye TCEA referencial.");
+      return {
+        success: true,
+        mode: aiRes.mode || "simulated",
+        provider: aiRes.provider || "local",
+        product,
+        channel,
+        tone,
+        headline: `${product}: ¡Tu impulso hoy!`,
+        body: aiRes.mode === "real" && aiRes.content ? aiRes.content : `Solicita ${product} 100% digital desde la App BCP y recíbelo al instante. Sujeto a evaluación crediticia.`,
+        cta: channel === "WHATSAPP" ? "Simular ahora" : "Lo quiero",
+        disclaimer: "TCEA máxima referencial en viabcp.com. Aplican T&C."
+      };
+    }
 
     default:
       throw new Error(`Tool '${name}' not found.`);

@@ -36,7 +36,10 @@ export const TOOL_PERMISSIONS = Object.freeze({
   router_generate_creative_brief: "canEdit",
   mcp_composite_asset: "canEdit",
   mcp_catalog_list: null,
-  mcp_fusion_dispatch: "canEdit"
+  mcp_fusion_dispatch: "canEdit",
+  create_styled_text: "canEdit",
+  apply_image_transformation: "canEdit",
+  generate_creative_copy: "canEdit"
 });
 
 /** Permiso adicional según los argumentos (acciones que aprueban assets). */
@@ -149,6 +152,16 @@ async function buildServerContext(session, view, clientContext = {}) {
     const init = await db.collection("initiatives").findOne({ initiativeId: initId });
     if (init) ctx.initiative = { initiativeId: init.initiativeId, name: init.name, intention: init.intention, allowedChannels: init.allowedChannels };
   }
+  if (clientContext.activeAsset && typeof clientContext.activeAsset === "object") {
+    const cleanStr = (v, max = 120) => (typeof v === "string" ? v.replace(/[\r\n]+/g, " ").slice(0, max) : null);
+    ctx.activeAsset = {
+      name: cleanStr(clientContext.activeAsset.name),
+      origin: cleanStr(clientContext.activeAsset.origin, 32),
+      dimensions: cleanStr(clientContext.activeAsset.dimensions, 32),
+      format: cleanStr(clientContext.activeAsset.format, 16),
+      hasImage: Boolean(clientContext.activeAsset.hasImage)
+    };
+  }
   return ctx;
 }
 
@@ -162,8 +175,9 @@ function buildSystemPrompt(ctx, tools) {
     "Eres el asistente del Agent Hub de Martech BCP (AEM Dynamic Media, AJO, Workfront). Responde en español, breve y concreto.",
     `Vista actual: ${ctx.viewLabel}. Rol del usuario: ${ctx.role}.`,
     ctx.asset ? `Asset en pantalla: ${JSON.stringify(ctx.asset)}` : "",
+    ctx.activeAsset ? `Archivo cargado actualmente en el lienzo (${ctx.viewLabel}): ${JSON.stringify(ctx.activeAsset)}` : "",
     ctx.initiative ? `Iniciativa: ${JSON.stringify(ctx.initiative)}` : "",
-    "Si conviene ejecutar una herramienta, NO la ejecutes: propón una sola al final con este bloque exacto:",
+    "Si conviene ejecutar una herramienta (por ejemplo apply_image_transformation, create_styled_text o generate_creative_copy), propón una sola al final con este bloque exacto:",
     "```tool\n{\"name\": \"<nombre>\", \"arguments\": { ... }}\n```",
     "El usuario la confirmará. Herramientas permitidas para este rol:",
     toolLines || "(ninguna)"

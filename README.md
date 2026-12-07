@@ -479,7 +479,8 @@ npm start
 
 ### 6. Credenciales por Defecto (RBAC)
 * **`admin` / `Admin2026!`** → Rol `ADMIN` (Acceso total, Workfront, Gobernanza, Conexiones).
-* **`martech1` / `Martech2026!`** → Rol `MARTECH` (Workfront, Catálogo, Compositor, Flow Studio).
+* **`martech_dam` / `Martech2026!`** → Rol `MARTECH_DAM` (DAM Craft Studio, Editor Nativo, Mesa Multi-Asset, Gobernanza, Catálogo DAM, Workfront & Fusion, Flow Studio y Agentes IA; aprobaciones en solo lectura).
+* **`martech_tpl` / `Martech2026!`** → Rol `MARTECH_TEMPLATE` (Vista exclusiva de **Meta WhatsApp API** y **AJO In-App & In-Web** para diseño y simulación de plantillas y flows).
 * **`designer1` / `Design2026!`** → Rol `VCD` (DAM Craft, Catálogo, Editor).
 * **`viewer1` / `View2026!`** → Rol `VIEWER` (Catálogo en solo lectura).
 
@@ -567,7 +568,16 @@ Regla de gobernanza bancaria homologada:
 * **Adobe Firefly Services:** Autenticación OAuth Server-to-Server (`client_credentials`) vía Adobe Developer Console para generación de imágenes fotorrealistas con Brand Safety BCP.
 * **Microsoft Copilot Studio & GitHub Copilot:** Listener y puente MCP para orquestar herramientas de catálogo DAM y validación de mandamientos.
 
-### 7. Catálogo DAM & Mesa Multi-Asset
-* **Edición de Logos & Fuentes:** Carga desde AEM DAM Author (`author-p187030-e1959235.adobeaemcloud.com`), Adobe Content Hub (`experience.adobe.com/#/@bcp/assets/contenthub/`), Hub de Assets o Local.
-* **Datos CDP:** Inyección reactiva de perfiles de cliente con botón de optimización publicitaria por IA.
-* **Obligatoriedad de Iniciativa:** Todo activo debe estar vinculado a una Iniciativa y Catálogo oficial (`initiativeId`) antes de certificarse, con botón de contrastación en tiempo real contra Workfront y Mongo Atlas.
+### 7. Catálogo DAM, ZIP + Metadata, Editor Nativo, AEM Assets S2S & MCP (15 Tools)
+* **DAM Craft Studio & Editor Nativo:**
+  * Exportación `.gif` animada (multi-fotograma o efecto cinético) y `.mp4` con mezcla opcional de audio (`.mp3`/`.wav`) vía `AudioContext` + `MediaRecorder`.
+  * Enlace directo **Abrir en Editor Nativo** con carga automática del bitmap activo en el lienzo, arrastre/zoom en canvas, fusión multicapa de imágenes, badge de origen (`LOCAL` / `AEM_DAM` / `CONTENT_HUB`) y **Marca BCP editable** (variantes SVG, catálogo DAM o logo local).
+  * Ingesta de paquetes `.zip` (`POST /api/damcraft/ingest-zip`) con lectura y validación de `metadata.json` contra los 18 Mandamientos.
+* **Catálogo DAM & AEM Assets S2S (`aemAssetsAdapter.mjs`):**
+  * Descarga empaquetada `.zip` (`GET /api/catalog/:assetId/download-zip`) con binario + `metadata.json`.
+  * Publicación y exploración (`GET /api/aem/assets/browse`, `POST /api/catalog/:assetId/publish`) hacia **AEM DAM Author** (`author-p187030-e1959235.adobeaemcloud.com`) y **Content Hub** (DESA / CERTI / PROD) vía OAuth Server-to-Server o modo determinista local.
+* **Mesa Multi-Asset:** Tipografía estilizada **Diseño Perú / Chicha** (`CHICHA_BCP`, `PERU_BICOLOR`, `NEON_FESTIVO`) con degradado multicolor, doble trazo y sombra 3D.
+* **Meta WhatsApp Graph API v26.0 & AJO HTML Injector:**
+  * Constructor dinámico de **Carrusel de N Slides** (`2..8`), selector de **WhatsApp Flow Estático vs. Dinámico (`data_api_version: 3.0`)**, inyector JSON/HTML con previsualización móvil, validador de webhook **Pipedream** (`POST /api/whatsapp/pipedream-validate`) y generador/envío de payload Graph API v26.0 (`POST /api/whatsapp/meta-create-template`).
+  * Inyector HTML/CSS para **AJO In-App Móvil e In-Web** con presets piloto (`adbinapp` Carousel, BMO Biometría Fullscreen, Banner In-Web) y coordenadas en página.
+* **Servidor MCP (15 herramientas JSON-RPC 2.0)** y **Asistente IA con contexto de asset activo**: incluye `create_styled_text`, `apply_image_transformation` y `generate_creative_copy`.

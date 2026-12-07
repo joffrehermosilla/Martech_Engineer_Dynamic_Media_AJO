@@ -1,0 +1,1373 @@
+{
+ "version": "7.3",
+ "screens": [
+ {
+ "id": "WELCOME",
+ "title": "Productos Banco",
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "NavigationList",
+ "name": "product_category",
+ "list-items": [
+ {
+ "id": "cards_category",
+ "main-content": {
+ "title": "Tarjetas",
+ "metadata": "\ud83d\udcb3"
+ },
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CARDS_ONE"
+ },
+ "payload": {}
+ }
+ },
+ {
+ "id": "loans_category",
+ "main-content": {
+ "title": "Pr\u00e9stamos",
+ "metadata": "\ud83d\udcb0"
+ },
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "LOANS_ONE"
+ },
+ "payload": {}
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+ {
+ "id": "CARDS_ONE",
+ "title": "Tarjetas - Paso 1",
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "Form",
+ "name": "cards_one_form",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "Tarjetas"
+ },
+ {
+ "type": "TextBody",
+ "text": "Pregunta 1: selecciona una opci\u00f3n."
+ },
+ {
+ "type": "RadioButtonsGroup",
+ "name": "q1",
+ "label": "\u00bfQu\u00e9 tipo de tarjeta buscas?",
+ "required": true,
+ "data-source": [
+ {
+ "id": "tarjeta_credito",
+ "title": "Cr\u00e9dito"
+ },
+ {
+ "id": "tarjeta_debito",
+ "title": "D\u00e9bito"
+ },
+ {
+ "id": "tarjeta_prepago",
+ "title": "Prepago"
+ }
+ ]
+ },
+ {
+ "type": "Footer",
+ "label": "Continuar",
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CARDS_TWO"
+ },
+ "payload": {
+ "category": "tarjetas",
+ "q1": "${form.q1}"
+ }
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+ {
+ "id": "CARDS_TWO",
+ "title": "Tarjetas - Paso 2",
+ "data": {
+ "category": {
+ "type": "string",
+ "__example__": "tarjetas"
+ },
+ "q1": {
+ "type": "string",
+ "__example__": "tarjeta_credito"
+ }
+ },
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "Form",
+ "name": "cards_two_form",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "Tarjetas"
+ },
+ {
+ "type": "TextBody",
+ "text": "Pregunta 2: puedes elegir varias opciones."
+ },
+ {
+ "type": "CheckboxGroup",
+ "name": "q2",
+ "label": "\u00bfQu\u00e9 beneficios te interesan?",
+ "required": true,
+ "data-source": [
+ {
+ "id": "cashback",
+ "title": "Cashback"
+ },
+ {
+ "id": "millas",
+ "title": "Millas"
+ },
+ {
+ "id": "descuentos",
+ "title": "Descuentos"
+ },
+ {
+ "id": "sin_comision",
+ "title": "Sin comisi\u00f3n anual"
+ }
+ ]
+ },
+ {
+ "type": "Footer",
+ "label": "Continuar",
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CARDS_THREE"
+ },
+ "payload": {
+ "category": "${data.category}",
+ "q1": "${data.q1}",
+ "q2": "${form.q2}"
+ }
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+ {
+ "id": "CARDS_THREE",
+ "title": "Tarjetas - Paso 3",
+ "data": {
+ "category": {
+ "type": "string",
+ "__example__": "tarjetas"
+ },
+ "q1": {
+ "type": "string",
+ "__example__": "tarjeta_credito"
+ },
+ "q2": {
+ "type": "array",
+ "items": {
+ "type": "string"
+ },
+ "__example__": [
+ "cashback"
+ ]
+ }
+ },
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "Form",
+ "name": "cards_three_form",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "Tarjetas"
+ },
+ {
+ "type": "TextBody",
+ "text": "Pregunta 3: cu\u00e9ntanos con tus palabras."
+ },
+ {
+ "type": "TextInput",
+ "name": "q3",
+ "label": "\u00bfAlgo m\u00e1s que quieras comentarnos?",
+ "input-type": "text",
+ "required": true
+ },
+
+{
+
+"type": "Footer",
+
+"label": "Continuar",
+
+"on-click-action": {
+
+"name": "navigate",
+
+"next": {
+
+"type": "screen",
+
+"name": "CONFIRMATION"
+
+},
+
+"payload": {
+
+"category": "${data.category}",
+
+"q1": "${data.q1}",
+
+"q2": "${data.q2}",
+
+"q3": "${form.q3}"
+
+}
+
+}
+
+}
+
+]
+
+}
+
+]
+
+}
+
+},
+
+{
+
+"id": "LOANS_ONE",
+
+"title": "Pr\u00e9stamos - Paso 1",
+
+"layout": {
+
+"type": "SingleColumnLayout",
+
+"children": [
+
+{
+
+"type": "Form",
+
+"name": "loans_one_form",
+
+"children": [
+
+{
+
+"type": "TextHeading",
+
+"text": "Pr\u00e9stamos"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Pregunta 1: selecciona una opci\u00f3n."
+
+},
+
+{
+
+"type": "RadioButtonsGroup",
+
+"name": "q1",
+
+"label": "\u00bfQu\u00e9 tipo de pr\u00e9stamo buscas?",
+
+"required": true,
+
+"data-source": [
+
+{
+
+"id": "prestamo_personal",
+
+"title": "Personal"
+
+},
+
+{
+
+"id": "prestamo_vehicular",
+
+"title": "Vehicular"
+
+},
+
+{
+
+"id": "prestamo_hipotecario",
+
+"title": "Hipotecario"
+
+}
+
+]
+
+},
+
+{
+
+"type": "Footer",
+
+"label": "Continuar",
+
+"on-click-action": {
+
+"name": "navigate",
+
+"next": {
+
+"type": "screen",
+
+"name": "LOANS_TWO"
+
+},
+
+"payload": {
+
+"category": "prestamos",
+
+"q1": "${form.q1}"
+
+}
+
+}
+
+}
+
+]
+
+}
+
+]
+
+}
+
+},
+
+{
+
+"id": "LOANS_TWO",
+
+"title": "Pr\u00e9stamos - Paso 2",
+
+"data": {
+
+"category": {
+
+"type": "string",
+
+"__example__": "prestamos"
+
+},
+
+"q1": {
+
+"type": "string",
+
+"__example__": "prestamo_personal"
+
+}
+
+},
+
+"layout": {
+
+"type": "SingleColumnLayout",
+
+"children": [
+
+{
+
+"type": "Form",
+
+"name": "loans_two_form",
+
+"children": [
+
+{
+
+"type": "TextHeading",
+
+"text": "Pr\u00e9stamos"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Pregunta 2: puedes elegir varias opciones."
+
+},
+
+{
+
+"type": "CheckboxGroup",
+
+"name": "q2",
+
+"label": "\u00bfQu\u00e9 te interesa del pr\u00e9stamo?",
+
+"required": true,
+
+"data-source": [
+
+{
+
+"id": "tasa_baja",
+
+"title": "Tasa baja"
+
+},
+
+{
+
+"id": "desembolso_rapido",
+
+"title": "Desembolso r\u00e1pido"
+
+},
+
+{
+
+"id": "plazo_flexible",
+
+"title": "Plazo flexible"
+
+},
+
+{
+
+"id": "sin_garantia",
+
+"title": "Sin garant\u00eda"
+
+}
+
+]
+
+},
+
+{
+
+"type": "Footer",
+
+"label": "Continuar",
+
+"on-click-action": {
+
+"name": "navigate",
+
+"next": {
+
+"type": "screen",
+
+"name": "LOANS_THREE"
+
+},
+
+"payload": {
+
+"category": "${data.category}",
+
+"q1": "${data.q1}",
+
+"q2": "${form.q2}"
+
+}
+
+}
+
+}
+
+]
+
+}
+
+]
+
+}
+
+},
+
+{
+
+"id": "LOANS_THREE",
+
+"title": "Pr\u00e9stamos - Paso 3",
+
+"data": {
+
+"category": {
+
+"type": "string",
+
+"__example__": "prestamos"
+
+},
+
+"q1": {
+
+"type": "string",
+
+"__example__": "prestamo_personal"
+
+},
+
+"q2": {
+
+"type": "array",
+
+"items": {
+
+"type": "string"
+
+},
+
+"__example__": [
+
+"tasa_baja"
+
+]
+
+}
+
+},
+
+"layout": {
+
+"type": "SingleColumnLayout",
+
+"children": [
+
+{
+
+"type": "Form",
+
+"name": "loans_three_form",
+
+"children": [
+
+{
+
+"type": "TextHeading",
+
+"text": "Pr\u00e9stamos"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Pregunta 3: cu\u00e9ntanos con tus palabras."
+
+},
+
+{
+
+"type": "TextInput",
+
+"name": "q3",
+
+"label": "\u00bfAlgo m\u00e1s que quieras comentarnos?",
+
+"input-type": "text",
+
+"required": true
+
+},
+
+{
+
+"type": "Footer",
+
+"label": "Continuar",
+
+"on-click-action": {
+
+"name": "navigate",
+
+"next": {
+
+"type": "screen",
+
+"name": "CONFIRMATION"
+
+},
+
+"payload": {
+
+"category": "${data.category}",
+
+"q1": "${data.q1}",
+
+"q2": "${data.q2}",
+
+"q3": "${form.q3}"
+
+}
+
+}
+
+}
+
+]
+
+}
+
+]
+
+}
+
+},
+
+{
+
+"id": "CONFIRMATION",
+
+"title": "Confirmaci\u00f3n",
+
+"terminal": true,
+
+"success": true,
+
+"data": {
+
+"category": {
+
+"type": "string",
+
+"__example__": "tarjetas"
+
+},
+
+"q1": {
+
+"type": "string",
+
+"__example__": "tarjeta_credito"
+
+},
+
+"q2": {
+
+"type": "array",
+
+"items": {
+
+"type": "string"
+
+},
+
+"__example__": [
+
+"cashback"
+
+]
+
+},
+
+"q3": {
+
+"type": "string",
+
+"__example__": "Comentario de prueba"
+
+}
+
+},
+
+"layout": {
+
+"type": "SingleColumnLayout",
+
+"children": [
+
+{
+
+"type": "TextHeading",
+
+"text": "Flow funcionando"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Categor\u00eda: ${data.category}"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Selecci\u00f3n: ${data.q1}"
+
+},
+
+{
+
+"type": "TextBody",
+
+"text": "Comentario: ${data.q3}"
+
+},
+
+{
+
+"type": "Footer",
+
+"label": "Finalizar",
+
+"on-click-action": {
+
+"name": "complete",
+
+"payload": {
+
+"category": "${data.category}",
+
+"q1": "${data.q1}",
+
+"q2": "${data.q2}",
+
+"q3": "${data.q3}"
+
+}
+
+}
+
+}
+
+]
+
+}
+
+}
+
+]
+
+}
+
+{
+ "version": "7.3",
+ "data_api_version": "3.0",
+
+ "routing_model": {
+ "WELCOME": [
+ "PRODUCTS_VIEW"
+ ],
+ "PRODUCTS_VIEW": [
+ "CONFIRMATION"
+ ],
+ "CONFIRMATION": []
+ },
+
+ "screens": [
+
+ {
+ "id": "WELCOME",
+ "title": "Banco BCP - Mis Ofertas",
+
+ "data": {
+
+ "customerId": {
+ "type": "string",
+ "__example__": "TEST0004"
+ },
+
+ "first_name": {
+ "type": "string",
+ "__example__": "Ronald Navarrete"
+ },
+
+ "notification": {
+ "type": "string",
+ "__example__": "Tienes 2 opciones preaprobadas"
+ },
+
+ "product_image_url": {
+ "type": "string",
+ "__example__": "https://delivery-p117030-e1959235.adobeaemcloud.com/adobe/assets/black_friday_deals.jpg"
+ }
+ },
+
+ "layout": {
+
+ "type": "SingleColumnLayout",
+
+ "children": [
+
+ {
+ "type": "TextHeading",
+ "text": "`'¡Hola, ' ${data.first_name} '! 👋'`"
+ },
+
+ {
+ "type": "TextSubheading",
+ "text": "${data.notification}"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "Consulta tus productos preaprobados y beneficios exclusivos BCP."
+ },
+
+ {
+ "type": "Footer",
+
+ "label": "Ver Mis Opciones",
+
+ "on-click-action": {
+
+ "name": "data_exchange",
+
+ "payload": {
+
+ "action": "FETCH_PRODUCTS",
+
+ "customerId": "${data.customerId}",
+
+ "product_image_url": "${data.product_image_url}"
+ }
+ }
+ }
+ ]
+ }
+ },
+
+ {
+ "id": "PRODUCTS_VIEW",
+ "title": "Opciones Disponibles",
+
+ "data": {
+
+ "customerId": {
+ "type": "string",
+ "__example__": "TEST0004"
+ },
+
+ "first_name": {
+ "type": "string",
+ "__example__": "Ronald Navarrete"
+ },
+
+ "product_image_url": {
+ "type": "string",
+ "__example__": "https://delivery-p117030-e1959235.adobeaemcloud.com/adobe/assets/black_friday_deals.jpg"
+ },
+
+ "product_image_base64": {
+ "type": "string",
+ "__example__": "/9j/4AAQSkZJRgABAQAAAQABAAD..."
+ },
+
+ "products_list": {
+
+ "type": "array",
+
+ "items": {
+
+ "type": "object",
+
+ "properties": {
+
+ "id": {
+ "type": "string"
+ },
+
+ "title": {
+ "type": "string"
+ },
+
+ "description": {
+ "type": "string"
+ }
+ }
+ },
+
+ "__example__": [
+
+ {
+ "id": "card_visa_gold",
+ "title": "Visa Gold BCP",
+ "description": "Línea: S/ 8,000"
+ }
+ ]
+ },
+
+ "ai_answer": {
+ "type": "string",
+ "__example__": "Selecciona un producto y escribe tu consulta."
+ },
+
+ "offer_summary": {
+ "type": "string",
+ "__example__": "40% de Descuento en Pizza"
+ },
+
+ "nearest_summary": {
+ "type": "string",
+ "__example__": "San Isidro · 2.1 km · 7 min"
+ }
+ },
+
+ "layout": {
+
+ "type": "SingleColumnLayout",
+
+ "children": [
+
+ {
+ "type": "Image",
+
+ "src": "${data.product_image_base64}",
+
+ "alt-text": "Promoción BCP",
+
+ "aspect-ratio": 1.78,
+
+ "scale-type": "cover"
+ },
+
+ {
+ "type": "TextHeading",
+ "text": "`'Hola, ' ${data.first_name} ' 👋'`"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "`'🎁 ' ${data.offer_summary}`"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "`'📍 ' ${data.nearest_summary}`"
+ },
+
+ {
+ "type": "Form",
+
+ "name": "products_form",
+
+ "children": [
+
+ {
+ "type": "RadioButtonsGroup",
+
+ "name": "selected_product",
+
+ "label": "Productos preaprobados",
+
+ "required": true,
+
+ "data-source": "${data.products_list}"
+ },
+
+ {
+ "type": "TextInput",
+
+ "name": "user_question",
+
+ "label": "Consulta al IA",
+
+ "required": false,
+
+ "helper-text": "Escribe tu pregunta aquí"
+ },
+
+ {
+ "type": "TextBody",
+
+ "text": "`'🤖 ' ${data.ai_answer}`"
+ },
+
+ {
+ "type": "Footer",
+
+ "label": "Consultar y Confirmar",
+
+ "on-click-action": {
+
+ "name": "data_exchange",
+
+ "payload": {
+
+ "operation": "CONFIRM_SELECTION",
+
+ "action": "CONFIRM_SELECTION",
+
+ "customerId": "${data.customerId}",
+
+ "first_name": "${data.first_name}",
+
+ "selected_product": "${form.selected_product}",
+
+ "user_question": "${form.user_question}",
+
+ "product_image_url": "${data.product_image_url}"
+ }
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+
+ {
+ "id": "CONFIRMATION",
+
+ "title": "Solicitud Procesada",
+
+ "terminal": true,
+
+ "success": true,
+
+ "data": {
+
+ "first_name": {
+ "type": "string",
+ "__example__": "Ronald Navarrete"
+ },
+
+ "selected_product": {
+ "type": "string",
+ "__example__": "card_visa_gold"
+ },
+
+ "selected_product_title": {
+ "type": "string",
+ "__example__": "Visa Gold BCP"
+ },
+
+ "product_image_base64": {
+ "type": "string",
+ "__example__": "/9j/4AAQSkZJRgABAQAAAQABAAD..."
+ },
+
+ "ai_answer": {
+ "type": "string",
+ "__example__": "La tarjeta te otorga 2x millas en compras en restaurantes."
+ },
+
+ "confirmation_message": {
+ "type": "string",
+ "__example__": "Tu solicitud fue registrada correctamente."
+ }
+ },
+
+ "layout": {
+
+ "type": "SingleColumnLayout",
+
+ "children": [
+
+ {
+ "type": "Image",
+
+ "src": "${data.product_image_base64}",
+
+ "alt-text": "Confirmación BCP",
+
+ "aspect-ratio": 1.78,
+
+ "scale-type": "cover"
+ },
+
+ {
+ "type": "TextHeading",
+ "text": "`'¡Listo, ' ${data.first_name} '! 🎉'`"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "`'💳 Producto: ' ${data.selected_product_title}`"
+ },
+
+ {
+ "type": "TextSubheading",
+ "text": "Respuesta de tu Asesor IA:"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "`'🤖 ' ${data.ai_answer}`"
+ },
+
+ {
+ "type": "TextBody",
+ "text": "${data.confirmation_message}"
+ },
+
+ {
+ "type": "Footer",
+
+ "label": "Finalizar",
+
+ "on-click-action": {
+
+ "name": "complete",
+
+ "payload": {
+
+ "first_name": "${data.first_name}",
+
+ "selected_product": "${data.selected_product}",
+
+ "selected_product_title": "${data.selected_product_title}"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
+}
+
+{
+ "version": "7.3",
+ "screens": [
+ {
+ "id": "WELCOME_SCREEN",
+ "title": "Solicitud de préstamo",
+ "terminal": true,
+ "success": true,
+ "data": {},
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "¿Dónde prefieres solicitar tu préstamo?"
+ },
+ {
+ "type": "TextBody",
+ "text": "Selecciona el canal de atención que prefieres."
+ },
+ {
+ "type": "RadioButtonsGroup",
+ "name": "loan_channel",
+ "label": "Canal de atención",
+ "required": true,
+ "data-source": [
+ {
+ "id": "app_bcp",
+ "title": "Por la App BCP"
+ },
+ {
+ "id": "web_bcp",
+ "title": "Por la Web BCP"
+ },
+ {
+ "id": "later",
+ "title": "En otro momento"
+ }
+ ]
+ },
+ {
+ "type": "Footer",
+ "label": "Enviar respuesta",
+ "on-click-action": {
+ "name": "complete",
+ "payload": {
+ "flow_code": "BCP_PREFERENCIA_CANAL_STATIC_V1",
+ "flow_version": "1.0",
+ "use_case": "LOAN_CHANNEL_PREFERENCE",
+ "selected_channel": "${form.loan_channel}",
+ "app_url": "https://www.viabcp.com/prestamo-online-banca-movil",
+ "web_url": "https://com.bcp.bank/discover/offer_personal_loan",
+ "source_channel": "WHATSAPP",
+ "source_platform": "META",
+ "source_system": "AJO"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
+}
+
+{
+ "version": "7.3",
+ "screens": [
+ {
+ "id": "WELCOME",
+ "title": "Productos Banco",
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "NavigationList",
+ "name": "product_category",
+ "list-items": [
+ {
+ "id": "cards_category",
+ "main-content": {
+ "title": "Tarjetas",
+ "metadata": "💳"
+ },
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CARDS"
+ }
+ }
+ },
+ {
+ "id": "loans_category",
+ "main-content": {
+ "title": "Préstamos",
+ "metadata": "💰"
+ },
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CARDS"
+ }
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+ {
+ "id": "CARDS",
+ "title": "Selección",
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "Form",
+ "name": "product_form",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "Prueba de Flow"
+ },
+ {
+ "type": "TextBody",
+ "text": "Selecciona una opción."
+ },
+ {
+ "type": "RadioButtonsGroup",
+ "name": "selected_product",
+ "label": "Productos",
+ "required": true,
+ "data-source": [
+ {
+ "id": "producto_1",
+ "title": "Producto 1"
+ },
+ {
+ "id": "producto_2",
+ "title": "Producto 2"
+ },
+ {
+ "id": "producto_3",
+ "title": "Producto 3"
+ }
+ ]
+ },
+ {
+ "type": "Footer",
+ "label": "Continuar",
+ "on-click-action": {
+ "name": "navigate",
+ "next": {
+ "type": "screen",
+ "name": "CONFIRMATION"
+ },
+ "payload": {
+ "product_id": "${form.selected_product}"
+ }
+ }
+ }
+ ]
+ }
+ ]
+ }
+ },
+ {
+ "id": "CONFIRMATION",
+ "title": "Confirmación",
+ "terminal": true,
+ "success": true,
+ "data": {
+ "product_id": {
+ "type": "string",
+ "__example__": "producto_1"
+ }
+ },
+ "layout": {
+ "type": "SingleColumnLayout",
+ "children": [
+ {
+ "type": "TextHeading",
+ "text": "Flow funcionando"
+ },
+ {
+ "type": "TextBody",
+ "text": "Producto seleccionado: ${data.product_id}"
+ },
+ {
+ "type": "Footer",
+ "label": "Finalizar",
+ "on-click-action": {
+ "name": "complete",
+ "payload": {
+ "product_id": "${data.product_id}"
+ }
+ }
+ }
+ ]
+ }
+ }
+ ]
+}
+
